@@ -142,6 +142,7 @@ DESQview test:
 | `help` | MaxView's help:  the menu has Help F1; F1 lists the topics by key; R shows the Rearrange page whole in its box with the hint row; Esc goes back to the topics, Esc again to the main menu |
 | `mark` | Mark and Transfer between two DOS windows:  the menu has Mark M and Transfer T; Mark shows Begin, More, End only after a begin, the Auto Dialer below; two lines marked (shown reversed), "2 line(s) marked"; Transfer + Enter types both (53 characters, more than the key buffer holds) into the other window, where they run (C:\XF.TXT, C:\X2.TXT); Transfer N types 4711 |
 | `dvapi` | DESQview PAUSE, BEGINC/ENDC, APPNUM per task (with MAXVTSR) |
+| `stop` | STOPPRB (victim and controller):  after STOP on the victim's handle its counter stands (2 s and 4 s later equal), after START it counts again, and POSTTASK wakes the victim's READ 07h with its own handle |
 | `cwd` | current directory per task (CDS), MVRUN's unchanged |
 | `ems` | EMS page frame mapping per task, with 47h/48h save/restore |
 | `gfx` | VGA mode 13h task and text task:  each one's mode on switching, graphics held in the background, drawn again |

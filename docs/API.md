@@ -24,6 +24,8 @@ intercepted. Every other `INT 15h` call is chained to the previous handler.
 | `INT 15h AX=101Ah` | Returns on the foreground task's 512-byte resident stack | TopView `OSTACK`; not nestable |
 | `INT 15h AX=101Bh` | Increments a saturating nesting count | `BEGINC` |
 | `INT 15h AX=101Ch` | Decrements the count without underflow | `ENDC` |
+| `INT 15h AX=101Dh ES=handle` / `AX=101Eh ES=handle` | Registers kept.  Under the multitasking core STOP gives the task of the handle (a live task's, the handle of its main window) no CPU until START; STOP of a stopped and START of a running task do nothing; a task stopping itself runs on until the next timer tick; task 0 (MAXVIEW itself) and handles that are no live task's are left alone.  Without the core nothing happens | `STOP` / `START` as RBIL:  "once a task has been stopped, additional STOPs are ignored" |
+| `INT 15h AX=102Bh BX=handle` | Registers kept.  The task's OBJECTQ gives the task's own handle once more (READ `07h`, `06h` with the task handle, `00h` with the OBJECTQ handle), first before timers, mailboxes and keys, and a task waiting there wakes.  Posts are counted, one per READ; a post to a handle that is no live task's does nothing | `POSTTASK`:  "forces a task which is waiting on its objectq to continue by placing the handle for the task on the objectq" |
 | `INT 15h AX=1022h BX=0000h` | `BX=0A01h` | TopView-compatible `GETVER` identity |
 | `INT 15h AX=1024h BX=window` | `ES:DI=buffer`, `CX=bytes`, `DL=0` | `GETBUF`; foreground text buffer |
 | `INT 15h AX=1025h` | Returns on the user stack saved by `OSTACK` | TopView `USTACK`; valid only after `OSTACK` |

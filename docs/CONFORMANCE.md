@@ -36,7 +36,7 @@ releases are useful only for version-qualified scheduler, communications and
 | `SOUND` | Bounded foreground implementation | Blocking behavior on the 33rd entry and multi-task speaker ownership |
 | `OSTACK`/`USTACK` | Bounded foreground implementation | Long-running interrupt interaction and future per-task stack ownership; nesting is forbidden by the public contract |
 | `BEGINC`/`ENDC` | State implemented | Scheduler exclusion across real task switches |
-| `STOP`/`START`, `POSTTASK` | Missing | Runnable/waiting transitions and wakeups |
+| `STOP`/`START`, `POSTTASK` | Implemented (core; `stop` test:  the counter of a stopped task stands, START resumes it, POSTTASK wakes the OBJECTQ READ) | Measurement against DESQview 2.80:  STOP of a task in DOS or in a DV call, subtasks of a stopped task, POSTTASK order against timers and mailboxes |
 | `DISPEROR` | Missing | Error-window result and task interaction |
 | `PGMINT` | Missing | Cross-task interrupt delivery and saved registers |
 | `POSWIN` | Missing | Move/resize, clipping, redraw and focus behavior |

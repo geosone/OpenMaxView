@@ -100,14 +100,14 @@ MAXROOT=${MAXROOT:-$(cd "$ROOT/../Open386MAX" && pwd)}
 OUT=$ROOT/build/test-qemu
 TICK=$MAXROOT/build/TESTS/TICK.EXE
 export MTOOLS_SKIP_CHECK=1
-CASES=${*:-two mem serial comlat nodes samecom keys kill crit desk deskmany win rearr mrs tune dvpopt dvpwin setup colors blank lefthand ipx ipx7a ipxmany netbios spx tcpip rtc printer mvlaunch memstat dossvc video mark help catalog learn lmem lquote shift reboot lpause dial scis paste ntf alw vntf swap noswap dvapi cwd ems gfx objs ipc kbd objq fields selects records mouse fieldops pointer pntf revive wobj panel menu demos countdn serve subtask worms launch ownwin subown wwrite wstream wquery crtc many progs}
+CASES=${*:-two mem serial comlat nodes samecom keys kill crit desk deskmany win rearr mrs tune dvpopt dvpwin setup colors blank lefthand ipx ipx7a ipxmany netbios spx tcpip rtc printer mvlaunch memstat dossvc video mark help catalog learn lmem lquote shift reboot lpause dial scis paste ntf alw vntf swap noswap dvapi stop cwd ems gfx objs ipc kbd objq fields selects records mouse fieldops pointer pntf revive wobj panel menu demos countdn serve subtask worms launch ownwin subown wwrite wstream wquery crtc many progs}
 PROGS=${PROGS:-XMSFUNC XMSLOCK EMSFUNC EMSMORE VCPIFUNC VDSFUNC V86FUNC INT15 A20 DPMIMISC RMCBNEST PMSTACK}
 JOBS=${JOBS:-6}
 EXPECT_VDSFUNC='physical = linear FAIL'
 [ -s "$TICK" ] || { echo "no $TICK (make -C $MAXROOT TESTS)"; exit 2; }
 rm -f "$ROOT/build/mvkern.obj" "$ROOT/build/MVRUN.EXE"
 make -s -C "$ROOT" MVDEBUG=${MVDEBUG:-0} build/MVRUN.EXE build/MEMPROBE.COM \
-    build/KEYPROBE.COM build/CRITPRB.COM build/MAXVIEW.EXE build/DVTASK.COM \
+    build/KEYPROBE.COM build/CRITPRB.COM build/MAXVIEW.EXE build/DVTASK.COM build/STOPPRB.COM \
     build/MAXVTSR.COM build/CWDPROBE.COM build/EMSPROBE.COM build/GFXPROBE.COM build/LEAKPRB.COM build/IPCPRB.COM \
     build/MAXVANSI.COM build/KBDPRB.COM build/WINPRB.COM build/STRPRB.COM build/QRYPRB.COM build/CRTPRB.COM \
     build/OBQPRB.COM build/NTFPRB.COM build/FLDPRB.COM build/SELPRB.COM build/NUMPRB.COM build/MSEPRB.COM build/BCSPRB.COM build/PTRPRB.COM build/WOBPRB.COM build/MENU.COM build/HELLO.COM build/MOUSE.COM build/COUNTDN.COM build/SERVE.COM build/ASK.COM build/SUBPRB.COM build/WORMS.COM build/LAUNCH.COM build/OWNPRB.COM build/SOWPRB.COM build/SERPRB.COM build/PANPRB.COM build/ALWPRB.COM build/IPXPRB.COM build/NBPRB.COM build/SPXPRB.COM build/RTCPRB.COM build/PRNPRB.COM build/MVTEST.PLB || exit 2
@@ -1056,6 +1056,24 @@ dvapi)
     check "40:F0h per task (as DESQview)" "echo '$d1' | grep -q '^ica own'"
     check "MAXVTSR state per task (error policy)" "echo '$d1' | grep -q '^err own'"
     check "PAUSE leaves the CPU (\$p2 > 3/2 \$p1)" "[ '$p2' != x ] && [ $p1 -gt 0 ] && [ $((p2 * 2)) -gt $((p1 * 3)) ]"
+    ;;
+stop)
+    echo "== stop:  STOP, START and POSTTASK (INT 15h AX=101Dh, 101Eh, 102Bh) on another task's handle"
+    printf 'C:\\MAXVTSR.COM\r\nC:\\MVRUN /F1 40 C:\\STOPPRB.COM V C:\\V.TXT ; C:\\STOPPRB.COM C C:\\C.TXT\r\n' > "$OUT/S.BAT"
+    CMD="C:\\S.BAT" run stop 40 "" \
+        "$OUT/S.BAT $ROOT/build/MAXVTSR.COM $ROOT/build/STOPPRB.COM"
+    v=$(file stop V.TXT); c=$(file stop C.TXT)
+    echo "$v" | sed 's/^/  V: /'; echo "$c" | sed 's/^/  C: /'
+    set -- $(echo "$c" | awk '$1 == "stop" {print $2, $3}') x x
+    s1=$1 s2=$2
+    s3=$(echo "$c" | awk '$1 == "start" {print $2}')
+    vh=$(echo "$v" | awk '$1 == "handle" {print $2}')
+    vp=$(echo "$v" | awk '$1 == "posted" {print $2}')
+    check "MVRUN ended" "grep -q 'MVRUN: done' '$OUT/stop/end.txt'"
+    check "the victim counted before STOP" "[ '$s1' != x ] && [ '$s1' -gt 1000 ]"
+    check "STOPped:  the counter stands (2 s and 4 s after)" "[ '$s1' = '$s2' ]"
+    check "STARTed:  it counts again" "[ -n '$s3' ] && [ '$s2' != x ] && [ '$s3' -gt \$((s2 + 1000)) ]"
+    check "POSTTASK:  the waiting READ 07h returns the task's handle" "[ -n '$vh' ] && [ '$vh' = '$vp' ]"
     ;;
 cwd)
     echo "== cwd:  current directory per task"

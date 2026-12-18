@@ -615,6 +615,12 @@ int15_not_ostack:
         je      int15_begin
         cmp     ax,101Ch              ; ENDC
         je      int15_end
+        cmp     ax,101Dh              ; STOP
+        je      int15_stop
+        cmp     ax,101Eh              ; START
+        je      int15_start
+        cmp     ax,102Bh              ; POSTTASK
+        je      int15_posttask
         cmp     ax,1022h              ; GETVER
         jne     short int15_not_getver
         or      bx,bx
@@ -767,6 +773,53 @@ int15_end_done:
         jmp     int15_handled
 int15_appnum:
         mov     ax,1                   ; sole foreground program
+        jmp     int15_handled
+
+; STOP (AX=101Dh) and START (101Eh), ES = the handle of a task (its main
+; window's):  the multitasking core gives a stopped task no CPU until START
+; (INT 15h DEF2h, BX = the task, DX = 1 / 0).  A handle that is no live
+; task's, or without the core:  nothing happens.  Registers are kept.
+int15_stop:
+        push    dx
+        mov     dx,1
+        jmp     short int15_run_stop
+int15_start:
+        push    dx
+        xor     dx,dx
+int15_run_stop:
+        push    ax
+        push    bx
+        mov     ax,es
+        call    task_validate         ; CF clear:  AX = number + 1
+        jc      short int15_run_stop_done
+        dec     ax
+        mov     bx,ax
+        mov     ax,0DEF2h
+        int     15h
+int15_run_stop_done:
+        pop     bx
+        pop     ax
+        pop     dx
+        jmp     int15_handled
+
+; POSTTASK (AX=102Bh), BX = the handle of a task:  its OBJECTQ gives the
+; task's handle once more (READ 07h, 06h, 00h), also when it was waiting
+; there:  it wakes.  Posts are counted (a word per task).
+int15_posttask:
+        push    ax
+        push    si
+        mov     ax,bx
+        call    task_validate         ; CF clear:  AX = number + 1
+        jc      short int15_posttask_done
+        dec     ax
+        shl     ax,1
+        mov     si,ax
+        cmp     word ptr cs:task_posted[si],0FFFFh
+        je      short int15_posttask_done
+        inc     word ptr cs:task_posted[si]
+int15_posttask_done:
+        pop     si
+        pop     ax
         jmp     int15_handled
 
 ; Display one exact character/attribute at the foreground logical cursor.
@@ -8895,6 +8948,16 @@ objectq_read_wait:
         call    caller_tag
         xor     ah,ah
         mov     dx,ax                 ; DX = the tag
+        mov     si,ax                 ; a POSTTASK:  the task's own handle
+        dec     si
+        shl     si,1
+        cmp     word ptr cs:task_posted[si],0
+        je      short objectq_read_unposted
+        dec     word ptr cs:task_posted[si]
+        mov     ax,si
+        add     ax,word ptr cs:task_objects_base
+        jmp     objectq_read_found
+objectq_read_unposted:
         xor     si,si
         mov     cx,TIMER_SLOT_COUNT
 objectq_read_timer:
@@ -10623,6 +10686,9 @@ int2f_task_end:
         call    task_bit
         not     dx
         and     word ptr cs:task_live[si],dx
+        mov     si,bx                 ; its POSTTASKs too
+        shl     si,1
+        mov     word ptr cs:task_posted[si],0
         mov     ax,TITLE_MAX          ; its title (D70Ch) gone
         mul     bl
         mov     si,ax
@@ -11901,6 +11967,7 @@ printc_last_row db 24
 task_objects_base dw 0                ; task 0's object (initialize_task_objects)
 keyboard_objects_base dw 0            ; task 0's keyboard
 task_live      dw 2 dup(0)            ; bit N:  task N lives
+task_posted    dw TASK_OBJECT_COUNT dup(0) ; POSTTASKs not yet read, per task
 install_path   db 67 dup(0)
 alloc_tag      db 1
 common_used    db COMMON_SLOT_COUNT dup(0)

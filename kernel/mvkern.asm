@@ -101,6 +101,7 @@ TS_FREE         equ 0
 TS_READY        equ 1
 TS_DONE         equ 2
 SWAPPED         equ 8000h       ; T_HOLD:  swapped out
+STOPPED         equ 4000h       ; T_HOLD:  stopped (STOP, AX=101Dh)
 
 ; errors (mvk_init, mvk_create, mvk_start)
 MVE_NOQPI       equ 1           ; no QPI entry point
@@ -125,6 +126,8 @@ T_MODE  db      ?               ; video mode (40:49) and rows - 1 (40:84)
 T_ROWS  db      ?               ;   when it was last the foreground
 T_VESA  dw      ?               ; VESA mode set (4F02h), 0:  none
 T_HOLD  dw      ?               ; 1:  graphics in the background, held;
+                                ; bit 14 (STOPPED):  stopped (never runs
+                                ; but to end it, until START);
                                 ; bit 15 (SWAPPED):  swapped out (its
                                 ; private pages freed, their contents the
                                 ; host's):  it never runs
@@ -1197,7 +1200,7 @@ fgleave proc near
         mov     cs:hwvesa,ax
         call    isgfx
         jnc     @F
-        mov     [di].T_HOLD,1
+        or      [di].T_HOLD,1
         mov     cs:wantsw,1
 @@:     pop     es
         pop     ax
@@ -1447,7 +1450,7 @@ sfg_t1: mov     dx,[di].T_PT
         call    isgfx
         jnc     sfg_g1
         call    gfxmode
-sfg_g1: mov     [di].T_HOLD,0
+sfg_g1: and     [di].T_HOLD,not 1
         pop     dx
         mov     cs:fg,dx
         call    fgtell
@@ -2152,6 +2155,8 @@ int15   proc far
         je      i15_thread
         cmp     ax,0DEF1h       ; (MAXVTSR:  its end)
         je      i15_tkill
+        cmp     ax,0DEF2h       ; (MAXVTSR:  STOP / START of task BX)
+        je      i15_tstop
         cmp     ax,0DE07h       ; APPNUM
         jne     i15_old
         mov     ax,cs:cur
@@ -2162,6 +2167,27 @@ i15_thread:
 i15_tkill:
         call    tkill_k
         retf    2
+; STOP / START (INT 15h AX=101Dh / 101Eh, MAXVTSR finds the task of the
+; handle):  DX = 1 / 0, BX = the task.  Only T_HOLD's bit is set:  the task
+; gets no CPU from the next switch on (a task stopping itself runs on until
+; the next timer tick; waiting here would hold MAXVTSR's call section and
+; with it START).  Task 0 (MAXVIEW itself) and ended tasks are left alone.
+i15_tstop:
+        push    bx
+        push    ds
+        or      bx,bx
+        jz      @F
+        cmp     bx,cs:ntasks
+        jae     @F
+        mov     ds,cs:kseg
+        call    taskptr
+        and     [bx].T_HOLD,not STOPPED
+        or      dx,dx
+        jz      @F
+        or      [bx].T_HOLD,STOPPED
+@@:     pop     ds
+        pop     bx
+        iret
 i15_pause:
         call    yield
         iret
