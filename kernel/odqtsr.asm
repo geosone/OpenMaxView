@@ -367,6 +367,11 @@ no_ipx7a:
         int     21h
         jc      short @F              ; (none:  IPX, NETBIOS not shadowed)
         mov     word ptr netseg,ax
+@@:     mov     bx,250                ; the screen behind a DISPEROR window
+        mov     ah,48h
+        int     21h
+        jc      short @F
+        mov     word ptr scrseg,ax
 @@:     pop     dx
         mov     ax,3100h
         int     21h
@@ -619,6 +624,10 @@ int15_not_ostack:
         je      int15_stop
         cmp     ax,101Eh              ; START
         je      int15_start
+        cmp     ax,101Fh              ; DISPEROR
+        jne     short int15_not_disperor
+        jmp     int15_disperor
+int15_not_disperor:
         cmp     ax,102Bh              ; POSTTASK
         je      int15_posttask
         cmp     ax,1022h              ; GETVER
@@ -774,6 +783,453 @@ int15_end_done:
 int15_appnum:
         mov     ax,1                   ; sole foreground program
         jmp     int15_handled
+
+; DISPEROR (AX=101Fh):  a pop-up error window.  BX = bits 0-12 the number
+; of characters of the text at ES:DI, bits 13-14 the mouse button that closes
+; it (00, 11:  either, 01:  left, 10:  right), bit 15 a beep; CH, CL its width
+; and height (0:  by the text); DX the object handle (not used).  The window
+; stays (the other tasks run meanwhile) until ESC or the allowed button:  BX =
+; 27, 1 (left) or 2 (right).  Text modes only (2, 3, 7 mono with the colour
+; of 4Fh, as 386MAX's ErrorColor), else, or without memory for the screen
+; behind it, BX = 27 at once.  All other registers are kept.
+DE_W    equ     -2                    ; the frame:  width, height, row, column
+DE_H    equ     -4
+DE_TOP  equ     -6
+DE_LEFT equ     -8
+DE_COLS equ     -10
+DE_SAVE equ     -12                   ; the DOS block with the screen behind
+DE_PAGE equ     -14                   ; the page's offset in the screen
+DE_STAT equ     -16
+DE_MASK equ     -18
+DE_CNT  equ     -20
+DE_TW   equ     -22                   ; its text width
+DE_TOFF equ     -24                   ; the text
+DE_TSEG equ     -26
+DE_DRAWF equ     -28
+DE_BASE equ     -30                   ; the screen's segment
+DE_SIZE equ     30
+DE_ATTR equ     4Fh
+int15_disperor:
+        push    ax
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    ds
+        push    es
+        push    bp
+        mov     bp,sp
+        sub     sp,DE_SIZE
+        mov     word ptr [bp+DE_STAT],27
+        mov     word ptr [bp+DE_TOFF],di
+        mov     word ptr [bp+DE_TSEG],es
+        mov     ax,bx
+        and     ax,1FFFh
+        mov     word ptr [bp+DE_CNT],ax
+        mov     ax,bx
+        mov     cl,13
+        shr     ax,cl
+        and     ax,3
+        mov     word ptr [bp+DE_MASK],ax
+        push    bx                    ; (flags:  the beep)
+        push    cx                    ; (CH, CL:  width, height)
+        mov     ah,0Fh
+        int     10h
+        mov     word ptr [bp+DE_BASE],0B800h
+        cmp     al,7
+        jne     short de_not_mono
+        mov     word ptr [bp+DE_BASE],0B000h
+        jmp     short de_text
+de_not_mono:
+        cmp     al,3
+        ja      de_nogo_pop2
+de_text:
+        mov     ax,40h
+        mov     ds,ax
+        mov     ax,word ptr ds:[4Ah]  ; columns
+        mov     word ptr [bp+DE_COLS],ax
+        mov     ax,word ptr ds:[4Eh]  ; the page
+        mov     word ptr [bp+DE_PAGE],ax
+        mov     al,byte ptr ds:[84h]  ; rows - 1
+        inc     al
+        cmp     al,2
+        jae     short de_rows_ok
+        mov     al,25
+de_rows_ok:
+        xor     ah,ah
+        mov     dx,ax                 ; DX = rows
+        pop     cx                    ; CH, CL
+        mov     ax,word ptr [bp+DE_COLS]
+        xor     bx,bx
+        mov     bl,ch                 ; the width
+        or      bx,bx
+        jnz     short de_w_given
+        mov     bx,word ptr [bp+DE_CNT]
+        add     bx,4
+        cmp     bx,60
+        jbe     short de_w_given
+        mov     bx,60
+de_w_given:
+        cmp     bx,12
+        jae     short de_w_min
+        mov     bx,12
+de_w_min:
+        cmp     bx,ax
+        jbe     short de_w_max
+        mov     bx,ax
+de_w_max:
+        mov     word ptr [bp+DE_W],bx
+        sub     bx,4
+        mov     word ptr [bp+DE_TW],bx
+        mov     byte ptr [bp+DE_DRAWF],0
+        push    dx
+        push    cx
+        call    de_text_run           ; the lines of the text
+        pop     cx
+        pop     dx
+        xor     bx,bx
+        mov     bl,cl                 ; the height
+        or      bx,bx
+        jnz     short de_h_given
+        mov     bx,ax
+        add     bx,2
+de_h_given:
+        cmp     bx,3
+        jae     short de_h_min
+        mov     bx,3
+de_h_min:
+        cmp     bx,dx
+        jbe     short de_h_max
+        mov     bx,dx
+de_h_max:
+        mov     word ptr [bp+DE_H],bx
+        sub     dx,bx
+        shr     dx,1
+        mov     word ptr [bp+DE_TOP],dx
+        mov     ax,word ptr [bp+DE_COLS]
+        sub     ax,word ptr [bp+DE_W]
+        shr     ax,1
+        mov     word ptr [bp+DE_LEFT],ax
+        mov     ax,word ptr [bp+DE_W]  ; DOS block for the screen behind
+        mul     word ptr [bp+DE_H]
+        cmp     ax,2000               ; (scrseg:  4000 bytes)
+        ja      short de_nogo_pop1
+        mov     ax,word ptr cs:scrseg
+        or      ax,ax
+        jz      short de_nogo_pop1
+        cmp     byte ptr cs:de_busy,0 ; (one window at a time)
+        jne     short de_nogo_pop1
+        mov     byte ptr cs:de_busy,1
+        mov     word ptr [bp+DE_SAVE],ax
+        call    de_copy_out           ; the screen behind it
+        call    de_drawwin
+        pop     bx                    ; the flags
+        test    bx,8000h
+        jz      short de_nobeep
+        mov     ax,0E07h
+        int     10h
+de_nobeep:
+        push    bx
+        call    de_wait
+        pop     bx
+        call    de_copy_back
+        mov     byte ptr cs:de_busy,0
+        jmp     short de_done
+de_nogo_pop2:
+        pop     cx
+de_nogo_pop1:
+        pop     bx
+de_done:
+        mov     bx,word ptr [bp+DE_STAT]
+        mov     sp,bp
+        pop     bp
+        pop     es
+        pop     ds
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     ax
+        jmp     int15_handled
+
+; the text (DE_TOFF:DE_TSEG, DE_CNT characters) in lines of DE_TW; CR starts
+; a line, other control characters are skipped.  DE_DRAWF:  they are written
+; into the window.  AX = the lines.
+de_text_run:
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    ds
+        push    es
+        push    word ptr [bp+DE_TOFF]
+        push    word ptr [bp+DE_TSEG]
+        mov     cx,word ptr [bp+DE_CNT]
+        xor     dx,dx                 ; DL = column, DH = row
+        pop     ds
+        pop     si
+        or      cx,cx
+        jz      short det_end
+det_next:
+        lodsb
+        cmp     al,13
+        je      short det_nl
+        cmp     al,' '
+        jb      short det_skip
+        cmp     dl,byte ptr ss:[bp+DE_TW]
+        jb      short det_put
+        inc     dh
+        xor     dl,dl
+det_put:
+        cmp     byte ptr ss:[bp+DE_DRAWF],0
+        je      short det_count
+        mov     bl,dh
+        xor     bh,bh
+        inc     bx
+        cmp     bx,word ptr ss:[bp+DE_H]
+        jae     short det_count
+        add     bx,word ptr ss:[bp+DE_TOP]
+        push    ax
+        mov     ax,bx
+        push    dx
+        mul     word ptr ss:[bp+DE_COLS]
+        pop     dx
+        mov     bl,dl
+        xor     bh,bh
+        add     ax,bx
+        add     ax,word ptr ss:[bp+DE_LEFT]
+        add     ax,2
+        shl     ax,1
+        add     ax,word ptr ss:[bp+DE_PAGE]
+        mov     di,ax
+        pop     ax
+        mov     es,word ptr ss:[bp+DE_BASE]
+        mov     ah,DE_ATTR
+        stosw
+det_count:
+        inc     dl
+        jmp     short det_skip
+det_nl:
+        inc     dh
+        xor     dl,dl
+det_skip:
+        loop    det_next
+det_end:
+        mov     al,dh
+        xor     ah,ah
+        or      dl,dl
+        jz      short det_ret
+        inc     ax
+det_ret:
+        or      ax,ax
+        jnz     short det_out
+        inc     ax
+det_out:
+        pop     es
+        pop     ds
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        ret
+
+; the window rectangle's cells to the DOS block (de_copy_out) or back
+de_copy_out:
+        mov     al,0
+        jmp     short de_copy
+de_copy_back:
+        mov     al,1
+de_copy:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    ds
+        push    es
+        mov     dh,al
+        xor     bx,bx                 ; BX = row in the window
+dec_row:
+        mov     ax,bx
+        add     ax,word ptr [bp+DE_TOP]
+        push    dx
+        mul     word ptr [bp+DE_COLS]
+        add     ax,word ptr [bp+DE_LEFT]
+        shl     ax,1
+        add     ax,word ptr [bp+DE_PAGE]
+        mov     si,ax                 ; the screen row
+        mov     ax,bx
+        mul     word ptr [bp+DE_W]
+        pop     dx
+        shl     ax,1
+        mov     di,ax                 ; the block row
+        mov     cx,word ptr [bp+DE_W]
+        cld
+        or      dh,dh
+        jnz     short dec_back
+        mov     ds,word ptr [bp+DE_BASE]
+        mov     es,word ptr [bp+DE_SAVE]
+        rep     movsw
+        jmp     short dec_next
+dec_back:
+        mov     ds,word ptr [bp+DE_SAVE]
+        mov     es,word ptr [bp+DE_BASE]
+        xchg    si,di
+        rep     movsw
+dec_next:
+        inc     bx
+        cmp     bx,word ptr ss:[bp+DE_H]
+        jb      short dec_row
+        pop     es
+        pop     ds
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; the frame (double line), its inside, the text
+de_drawwin:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    es
+        mov     es,word ptr [bp+DE_BASE]
+        xor     bx,bx
+dd_row:
+        mov     ax,bx
+        add     ax,word ptr [bp+DE_TOP]
+        mul     word ptr [bp+DE_COLS]
+        add     ax,word ptr [bp+DE_LEFT]
+        shl     ax,1
+        add     ax,word ptr [bp+DE_PAGE]
+        mov     di,ax
+        mov     cx,word ptr [bp+DE_W]
+        mov     dl,0BAh               ; the sides, the middle blank
+        mov     dh,' '
+        or      bx,bx
+        jnz     short dd_not_top
+        mov     dl,0C9h
+        mov     dh,0CDh
+        mov     si,0BBh
+        jmp     short dd_go
+dd_not_top:
+        mov     ax,bx
+        inc     ax
+        cmp     ax,word ptr [bp+DE_H]
+        jb      short dd_mid
+        mov     dl,0C8h
+        mov     dh,0CDh
+        mov     si,0BCh
+        jmp     short dd_go
+dd_mid:
+        mov     si,0BAh
+dd_go:
+        mov     ah,DE_ATTR
+        mov     al,dl
+        stosw
+        sub     cx,2
+        mov     al,dh
+        rep     stosw
+        mov     ax,si
+        mov     ah,DE_ATTR
+        stosw
+        inc     bx
+        cmp     bx,word ptr [bp+DE_H]
+        jb      short dd_row
+        mov     byte ptr [bp+DE_DRAWF],1
+        call    de_text_run
+        pop     es
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; waits for ESC or the allowed mouse button (the other tasks run), DE_STAT
+de_wait:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    ds
+        xor     ax,ax
+        mov     ds,ax
+        mov     ax,word ptr ds:[33h*4]
+        or      ax,word ptr ds:[33h*4+2]
+        jz      short dw_nomouse
+        les     bx,dword ptr ds:[33h*4]
+        mov     ax,1
+        cmp     byte ptr es:[bx],0CFh ; (IRET:  none)
+        jne     short dw_nomouse
+        xor     ax,ax
+dw_nomouse:
+        pop     ds
+        mov     byte ptr [bp+DE_DRAWF],al ; (0:  no mouse driver)
+dw_loop:
+        mov     ah,1
+        int     16h
+        jz      short dw_nokey
+        xor     ah,ah
+        int     16h
+        cmp     al,27
+        jne     short dw_nokey
+        mov     word ptr [bp+DE_STAT],27
+        jmp     short dw_out
+dw_nokey:
+        cmp     byte ptr [bp+DE_DRAWF],0
+        je      short dw_idle
+        xor     bx,bx
+        mov     ax,3
+        int     33h
+        mov     ax,bx
+        and     ax,3
+        jz      short dw_idle
+        mov     cx,word ptr [bp+DE_MASK]
+        cmp     cx,1
+        jne     short dw_not_left
+        and     ax,1
+        jz      short dw_idle
+        jmp     short dw_hit
+dw_not_left:
+        cmp     cx,2
+        jne     short dw_hit          ; either
+        and     ax,2
+        jz      short dw_idle
+dw_hit:
+        test    al,1
+        mov     bx,1
+        jnz     short dw_set
+        mov     bx,2
+dw_set:
+        mov     word ptr [bp+DE_STAT],bx
+dw_release:
+        call    api_pause
+        xor     bx,bx
+        mov     ax,3
+        int     33h
+        test    bx,3
+        jnz     short dw_release
+        jmp     short dw_out
+dw_idle:
+        call    api_pause
+        jmp     short dw_loop
+dw_out:
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
 
 ; STOP (AX=101Dh) and START (101Eh), ES = the handle of a task (its main
 ; window's):  the multitasking core gives a stopped task no CPU until START
@@ -11860,6 +12316,8 @@ dlv_ctx        dw 0                   ; the page table active (delivery)
 ipx_tecb       dd IPXN dup(0)         ; the program's ECB
 ipx_ecbs       db IPXN * IPXECB dup(0)
 netseg         dw 0                   ; IPX's, then NETBIOS's buffers
+scrseg         dw 0                   ; the screen behind a DISPEROR window (4000 bytes)
+de_busy        db 0                   ; one window at a time
 ipx_n          dw 8                   ; shadows (/N:n, 1-16; DV's Network
 nb_n           dw 8                   ; Buffers)
 nb_base        dw 0                   ; NETBIOS's buffers in netseg

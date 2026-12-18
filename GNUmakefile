@@ -107,6 +107,12 @@ $(BUILD)/dvtask.obj: tests/dvtask.asm | $(BUILD)
 $(BUILD)/DVTASK.COM: $(BUILD)/dvtask.obj
 	cd $(BUILD) && $(JWLINK) format dos com name DVTASK.COM option quiet option map=DVTASK.MAP file dvtask.obj
 
+$(BUILD)/errprb.obj: tests/errprb.asm | $(BUILD)
+	$(JWASM) -Zm -c -q -W1 -Fo$@ $<
+
+$(BUILD)/ERRPRB.COM: $(BUILD)/errprb.obj
+	cd $(BUILD) && $(JWLINK) format dos com name ERRPRB.COM option quiet option map=ERRPRB.MAP file errprb.obj
+
 $(BUILD)/stopprb.obj: tests/stopprb.asm | $(BUILD)
 	$(JWASM) -Zm -c -q -W1 -Fo$@ $<
 
