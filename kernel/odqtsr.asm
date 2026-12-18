@@ -628,6 +628,10 @@ int15_not_ostack:
         jne     short int15_not_disperor
         jmp     int15_disperor
 int15_not_disperor:
+        cmp     ax,1023h              ; POSWIN
+        jne     short int15_not_poswin
+        jmp     int15_poswin
+int15_not_poswin:
         cmp     ax,102Bh              ; POSTTASK
         je      int15_posttask
         cmp     ax,1022h              ; GETVER
@@ -782,6 +786,181 @@ int15_end_done:
         jmp     int15_handled
 int15_appnum:
         mov     ax,1                   ; sole foreground program
+        jmp     int15_handled
+
+; POSWIN (AX=1023h):  ES = a window object's handle, BX = the parent window
+; (0:  the screen) to position it in, DL = the general position (bits 0-1,
+; across:  0 as it is, 1 centred, 2 left, 3 right; bits 2-3, down:  0 as it is,
+; 1 centred, 2 top, 3 bottom; bit 4:  not drawn again), CH columns and CL
+; rows more (signed).  The window object (frame included) is placed in the
+; parent's contents.  A handle that is no window object's:  nothing.
+PW_PROW  equ -2                       ; the parent's rectangle
+PW_PCOL  equ -4
+PW_PROWS equ -6
+PW_PCOLS equ -8
+PW_FW    equ -10                      ; the window's size with its frame
+PW_FH    equ -12
+PW_FRAME equ -14
+PW_COL   equ -16                      ; the new place
+PW_ROW   equ -18
+int15_poswin:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    ds
+        push    bp
+        mov     bp,sp
+        sub     sp,18
+        mov     ax,es
+        call    wobj_validate
+        jnc     short pw_valid
+        jmp     pw_done
+pw_valid:
+        push    si
+        xor     ax,ax                 ; the parent:  the screen
+        mov     word ptr [bp+PW_PROW],ax
+        mov     word ptr [bp+PW_PCOL],ax
+        mov     ax,40h
+        mov     ds,ax
+        mov     al,byte ptr ds:[84h]
+        inc     al
+        cmp     al,2
+        jae     short pw_rows_ok
+        mov     al,25
+pw_rows_ok:
+        xor     ah,ah
+        mov     word ptr [bp+PW_PROWS],ax
+        mov     ax,word ptr ds:[4Ah]
+        mov     word ptr [bp+PW_PCOLS],ax
+        mov     ax,word ptr [bp+12]   ; BX:  a window object to be in
+        or      ax,ax
+        jz      short pw_geom
+        call    wobj_validate
+        jc      short pw_geom
+        mov     dx,word ptr cs:wobj_pos[si]
+        mov     al,dh
+        xor     ah,ah
+        mov     word ptr [bp+PW_PROW],ax
+        mov     al,dl
+        mov     word ptr [bp+PW_PCOL],ax
+        mov     dx,word ptr cs:wobj_size[si]
+        mov     al,dh
+        mov     word ptr [bp+PW_PROWS],ax
+        mov     al,dl
+        mov     word ptr [bp+PW_PCOLS],ax
+pw_geom:
+        pop     si
+        xor     bx,bx                 ; BX = 1:  a frame
+        test    word ptr cs:wobj_flags[si],WF_FRAME
+        jz      short pw_noframe
+        inc     bx
+pw_noframe:
+        mov     word ptr [bp+PW_FRAME],bx
+        mov     dx,word ptr cs:wobj_size[si]
+        mov     al,dl                 ; its width and height, frame included
+        xor     ah,ah
+        add     ax,bx
+        add     ax,bx
+        mov     word ptr [bp+PW_FW],ax
+        mov     al,dh
+        xor     ah,ah
+        add     ax,bx
+        add     ax,bx
+        mov     word ptr [bp+PW_FH],ax
+        mov     dx,word ptr cs:wobj_pos[si] ; where it is now
+        mov     al,dl
+        xor     ah,ah
+        sub     ax,bx
+        mov     word ptr [bp+PW_COL],ax
+        mov     al,dh
+        xor     ah,ah
+        sub     ax,bx
+        mov     word ptr [bp+PW_ROW],ax
+        mov     ax,word ptr [bp+PW_COL]     ; DL:  across
+        mov     bl,byte ptr [bp+8]
+        and     bl,3
+        cmp     bl,1
+        jne     short pw_h_not_center
+        mov     ax,word ptr [bp+PW_PCOLS]
+        sub     ax,word ptr [bp+PW_FW]
+        sar     ax,1
+        add     ax,word ptr [bp+PW_PCOL]
+        jmp     short pw_h_set
+pw_h_not_center:
+        cmp     bl,2
+        jne     short pw_h_not_left
+        mov     ax,word ptr [bp+PW_PCOL]
+        jmp     short pw_h_set
+pw_h_not_left:
+        cmp     bl,3
+        jne     short pw_h_set
+        mov     ax,word ptr [bp+PW_PCOL]
+        add     ax,word ptr [bp+PW_PCOLS]
+        sub     ax,word ptr [bp+PW_FW]
+pw_h_set:
+        mov     bx,ax
+        mov     al,byte ptr [bp+11]    ; CH:  more columns (signed)
+        cbw
+        add     ax,bx
+        jns     short pw_h_pos
+        xor     ax,ax
+pw_h_pos:
+        mov     word ptr [bp+PW_COL],ax
+        mov     ax,word ptr [bp+PW_ROW]
+        mov     bl,byte ptr [bp+8]
+        shr     bl,1
+        shr     bl,1
+        and     bl,3
+        cmp     bl,1
+        jne     short pw_v_not_center
+        mov     ax,word ptr [bp+PW_PROWS]
+        sub     ax,word ptr [bp+PW_FH]
+        sar     ax,1
+        add     ax,word ptr [bp+PW_PROW]
+        jmp     short pw_v_set
+pw_v_not_center:
+        cmp     bl,2
+        jne     short pw_v_not_top
+        mov     ax,word ptr [bp+PW_PROW]
+        jmp     short pw_v_set
+pw_v_not_top:
+        cmp     bl,3
+        jne     short pw_v_set
+        mov     ax,word ptr [bp+PW_PROW]
+        add     ax,word ptr [bp+PW_PROWS]
+        sub     ax,word ptr [bp+PW_FH]
+pw_v_set:
+        mov     bx,ax
+        mov     al,byte ptr [bp+10]    ; CL:  more rows (signed)
+        cbw
+        add     ax,bx
+        jns     short pw_v_pos
+        xor     ax,ax
+pw_v_pos:
+        mov     word ptr [bp+PW_ROW],ax
+        mov     bx,word ptr [bp+PW_FRAME] ; the contents' origin
+        mov     ax,word ptr [bp+PW_COL]
+        add     ax,bx
+        mov     byte ptr cs:wobj_pos[si],al
+        mov     ax,word ptr [bp+PW_ROW]
+        add     ax,bx
+        mov     byte ptr cs:wobj_pos[si+1],al
+        test    byte ptr [bp+8],10h   ; (not drawn again)
+        jnz     short pw_done
+        call    wobj_redraw
+pw_done:
+        mov     sp,bp
+        pop     bp
+        pop     ds
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
         jmp     int15_handled
 
 ; DISPEROR (AX=101Fh):  a pop-up error window.  BX = bits 0-12 the number

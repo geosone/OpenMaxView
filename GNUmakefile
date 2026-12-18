@@ -107,6 +107,12 @@ $(BUILD)/dvtask.obj: tests/dvtask.asm | $(BUILD)
 $(BUILD)/DVTASK.COM: $(BUILD)/dvtask.obj
 	cd $(BUILD) && $(JWLINK) format dos com name DVTASK.COM option quiet option map=DVTASK.MAP file dvtask.obj
 
+$(BUILD)/poswprb.obj: tests/poswprb.asm | $(BUILD)
+	$(JWASM) -Zm -c -q -W1 -Fo$@ $<
+
+$(BUILD)/POSWPRB.COM: $(BUILD)/poswprb.obj
+	cd $(BUILD) && $(JWLINK) format dos com name POSWPRB.COM option quiet option map=POSWPRB.MAP file poswprb.obj
+
 $(BUILD)/errprb.obj: tests/errprb.asm | $(BUILD)
 	$(JWASM) -Zm -c -q -W1 -Fo$@ $<
 
