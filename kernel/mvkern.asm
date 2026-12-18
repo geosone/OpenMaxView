@@ -250,6 +250,7 @@ newfg    dw     0               ; wanted (hotkey)
 kfocus   dw     0               ; task getting the keys
 wantsw   dw     0               ; scheduler:  switch tasks
 yieldf   dw     0               ; scheduler:  the task waits
+i28seen  dw     0               ; polls left after INT 28h without a yield of their own
 altpend  dw     0               ; Alt pressed, no other key since
 dvkey    dw     0               ; Alt alone:  task 0
 ; Learn (MAXVIEW's scripts):  keys taken from the task with the keys
@@ -2109,7 +2110,11 @@ int16   proc far
         pop     bx
         pop     es
         je      i16_old
-        call    yield
+        cmp     cs:i28seen,0    ; DOS idles by itself (INT 28h):  not twice
+        je      @F
+        dec     cs:i28seen
+        jmp     short i16_old
+@@:        call    yield
         jmp     short i16_old
 i16_wait:
         push    ax
@@ -2668,6 +2673,7 @@ int28   proc far
         cmp     cs:running,0
         je      @F
         call    yield
+        mov     cs:i28seen,8
 @@:     jmp     dword ptr cs:old28
 int28   endp
 
