@@ -8,12 +8,12 @@
 #define MVUI_BACKGROUND   0x08
 #define MVUI_DATA         0x1f
 #define MVUI_DATA_HIGH    0x1e
-#define MVUI_QUICK        0x70
+#define MVUI_QUICK        0x7f
 #define MVUI_QUICK_HIGH   0x71
-#define MVUI_MENU         0x70
-#define MVUI_MENU_TRIGGER 0x74
-#define MVUI_ACTIVE       0x3f
-#define MVUI_TRIGGER      0x34
+#define MVUI_MENU         0x3f
+#define MVUI_MENU_TRIGGER 0x34
+#define MVUI_ACTIVE       0x7b
+#define MVUI_TRIGGER      0x7c
 #define MVUI_SHADOW       0x08
 
 void mvui_init(void);

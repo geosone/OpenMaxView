@@ -26,12 +26,12 @@
 #define ATTR_BACKGROUND   0x08  /* FG_DKGRAY | BG_BLACK */
 #define ATTR_DATA         0x1f  /* FG_WHITE  | BG_BLUE  */
 #define ATTR_DATA_HIGH    0x1e  /* FG_YELLOW | BG_BLUE  */
-#define ATTR_QUICK        0x70  /* FG_BLACK   | BG_GRAY  */
+#define ATTR_QUICK        0x7f  /* FG_WHITE   | BG_GRAY  (386MAX's QuickBackColor) */
 #define ATTR_QUICK_HIGH   0x71  /* FG_BLUE    | BG_GRAY  */
-#define ATTR_MENU         0x70
-#define ATTR_MENU_TRIGGER 0x74  /* FG_RED     | BG_GRAY  */
-#define ATTR_ACTIVE       0x3f  /* FG_WHITE   | BG_CYAN  */
-#define ATTR_TRIGGER      0x34  /* FG_RED     | BG_CYAN  */
+#define ATTR_MENU         0x3f  /* FG_WHITE   | BG_CYAN  (386MAX's BaseColor) */
+#define ATTR_MENU_TRIGGER 0x34  /* FG_RED     | BG_CYAN  (TriggerColor) */
+#define ATTR_ACTIVE       0x7b  /* FG_LTCYAN  | BG_GRAY  (the item reversed, bright) */
+#define ATTR_TRIGGER      0x7c  /* FG_LTRED   | BG_GRAY  (its trigger, bright) */
 #define ATTR_SHADOW       0x08
 #define MAXVANSI_MUX_QUERY     0xd710
 #define MAXVANSI_MUX_SIGNATURE 0x4e41
@@ -2440,7 +2440,7 @@ static void compose(int mode)
         }
     }
     if (status_line[0] != '\0')
-        swrite(desk_rows - 1, 0, status_line, 0x70);
+        swrite(desk_rows - 1, 0, status_line, ATTR_QUICK);
     if (mode >= 1 && mode <= 12 && !(mode == 6 && status_line[0] != '\0')) {
         static const char *const hint[] = {
             " Move:  arrows; R resize, S scroll; Enter done ",
@@ -2464,7 +2464,7 @@ static void compose(int mode)
 
         swrite(desk_rows - 1, 0, mode == 6 && scis_event
                ? " Copy, Cut:  arrows, B begin, E end (to the program), Esc back "
-               : hint[mode - 1], 0x70);
+               : hint[mode - 1], ATTR_QUICK);
     }
     if (focus == 0 && mode <= 3 || focus == 0 && mode == 6)
         dv_menu_draw();
