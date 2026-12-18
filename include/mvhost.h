@@ -79,4 +79,9 @@ unsigned mvhost_clip(unsigned task, unsigned rows, unsigned cols,
  * 2Fh D714h):  bit 0 none, bit 1 left-handed (the buttons swapped) */
 void mvhost_mouseopt(unsigned options);
 
+/* system() without Open Watcom's spawn code (about 3 KB of MAXVIEW's 64 KB
+ * code segment):  COMSPEC /C command, DOS function 4B00h; the program's exit
+ * code, -1 if it could not be started. */
+int mvhost_system(const char *command);
+
 #endif

@@ -14,6 +14,44 @@
 
 extern unsigned _psp;
 
+int mvhost_system(const char *command)
+{
+    static struct {
+        unsigned env;                   /* 0:  ours */
+        char __far *tail;
+        unsigned char __far *fcb1;
+        unsigned char __far *fcb2;
+    } block;
+    static char tail[128];
+    static unsigned char fcb[16];
+    union REGS regs;
+    struct SREGS sregs;
+    const char *shell = getenv("COMSPEC");
+    size_t length = strlen(command);
+
+    if (shell == NULL)
+        shell = "COMMAND.COM";
+    if (length > 120)
+        return -1;
+    tail[0] = (char)(length + 4);
+    memcpy(tail + 1, " /C ", 4);
+    memcpy(tail + 5, command, length);
+    tail[5 + length] = '\r';
+    block.tail = tail;
+    block.fcb1 = block.fcb2 = fcb;
+    segread(&sregs);
+    sregs.es = sregs.ds;
+    regs.x.ax = 0x4B00;
+    regs.x.dx = (unsigned)shell;
+    regs.x.bx = (unsigned)&block;
+    intdosx(&regs, &regs, &sregs);
+    if (regs.x.cflag)
+        return -1;
+    regs.h.ah = 0x4D;
+    intdos(&regs, &regs);
+    return regs.h.al;
+}
+
 const char *mvhost_error(int e)
 {
     switch (e) {

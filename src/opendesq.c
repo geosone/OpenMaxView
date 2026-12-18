@@ -647,12 +647,12 @@ static void apply_resident_services(const odq_settings *settings, char *status)
         char command[32];
 
         sprintf(command, "MAXVTSR.COM /N:%u >NUL", settings->net_buffers);
-        system(command);
+        mvhost_system(command);
         if (odq_resident())
             strcpy(status, "Resident compatibility API installed.");
     }
     if (settings->auto_ansi && !ansi_resident()) {
-        system("MAXVANSI.COM >NUL");
+        mvhost_system("MAXVANSI.COM >NUL");
         if (ansi_resident())
             strcpy(status, "ANSI console service installed.");
     }
@@ -3925,7 +3925,7 @@ static int launch(const odq_program *program, char *status,
     }
     reset_resident_state();
     prepare_child_screen();
-    result = system(program->command);
+    result = mvhost_system(program->command);
     reset_resident_state();
     mv_process_unbind(&descriptor, child);
     mv_scheduler_terminate(scheduler, child);
