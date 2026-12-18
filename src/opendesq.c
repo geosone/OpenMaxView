@@ -1786,14 +1786,17 @@ static void help_draw(void)
  * scripts are MaxView's (not per program as DESQview's); Save and Load use
  * MAXVIEW.SCR. */
 #define SCRIPTS 16
-#define SCRIPT_LEN 256
+#define SCRIPT_LEN 1024                 /* a script's keys at most (and */
+#define SCRIPT_POOL 4096                /* SCRIPT_KEYS); all scripts' */
 #define SCRIPT_NAME 12
 typedef struct script {
     unsigned key, len;
     char name[SCRIPT_NAME + 1];
 } script;
 static script scripts[SCRIPTS];
-static unsigned short __far script_keys[SCRIPTS + 1][SCRIPT_LEN];
+static unsigned short __far script_pool[SCRIPT_POOL];  /* one after another */
+static unsigned short __far learn_keys[SCRIPT_LEN];
+static unsigned script_used;
 static unsigned nscripts;
 static int learning;                    /* recording into slot SCRIPTS */
 static script learn;                    /* the one being learned */
@@ -1846,28 +1849,51 @@ static int script_find(unsigned key)
     return -1;
 }
 
+/* script i's keys in the pool */
+static unsigned short __far *script_keys(unsigned i)
+{
+    unsigned n, off = 0;
+
+    for (n = 0; n < i; ++n)
+        off += scripts[n].len;
+    return script_pool + off;
+}
+
 /* Finish Script:  the keys learned kept under its key (its old script
- * replaced) */
-static void script_finish(void)
+ * replaced; the others moved up); 0:  no room (DESQview's script memory) */
+static int script_finish(void)
 {
     int i = script_find(learn.key);
+    int ok = 0;
 
     learning = learn_pause = 0;
-    if (i < 0 && nscripts < SCRIPTS)
-        i = (int)nscripts++;
     if (i >= 0) {
-        scripts[i] = learn;
-        _fmemcpy(script_keys[i], script_keys[SCRIPTS],
-                 learn.len * sizeof script_keys[0][0]);
+        unsigned short __far *p = script_keys((unsigned)i);
+        unsigned len = scripts[i].len;
+
+        _fmemmove(p, p + len, (script_used - (unsigned)(p - script_pool) -
+                               len) * sizeof *p);
+        script_used -= len;
+        --nscripts;
+        memmove(&scripts[i], &scripts[i + 1],
+                (nscripts - (unsigned)i) * sizeof scripts[0]);
+    }
+    if (nscripts < SCRIPTS && script_used + learn.len <= SCRIPT_POOL) {
+        _fmemcpy(script_pool + script_used, learn_keys,
+                 learn.len * sizeof learn_keys[0]);
+        script_used += learn.len;
+        scripts[nscripts++] = learn;
+        ok = 1;
     }
     scripts_tap();
+    return ok;
 }
 
 /* a key, or a pause's mark, into the script being learned */
 static void learn_put(unsigned w)
 {
-    if (learn.len < SCRIPT_LEN)
-        script_keys[SCRIPTS][learn.len++] = (unsigned short)w;
+    if (learn.len < mv_settings->script_keys)
+        learn_keys[learn.len++] = (unsigned short)w;
 }
 
 /* script i typed into the program with the keys */
@@ -1882,7 +1908,7 @@ static void script_play(unsigned i)
         scripts_tap();
     }
     for (n = 0; n < scripts[i].len && n < MARK_MAX; ++n)
-        xfer[xfer_n++] = script_keys[i][n];
+        xfer[xfer_n++] = script_keys(i)[n];
 }
 
 static int scripts_save(void)
@@ -1895,10 +1921,12 @@ static int scripts_save(void)
     fputs("MVSCR1", f);
     fputc((int)nscripts, f);
     for (i = 0; i < nscripts; ++i) {
+        unsigned short __far *p = script_keys(i);
+
         fwrite(&scripts[i], sizeof scripts[i], 1, f);
         for (n = 0; n < scripts[i].len; ++n) {
-            fputc(script_keys[i][n] & 0xff, f);
-            fputc(script_keys[i][n] >> 8, f);
+            fputc(p[n] & 0xff, f);
+            fputc(p[n] >> 8, f);
         }
     }
     return fclose(f) == 0;
@@ -1915,21 +1943,25 @@ static int scripts_load(void)
         return 0;
     if (fread(magic, 1, 6, f) == 6 && memcmp(magic, "MVSCR1", 6) == 0 &&
         (count = (unsigned)fgetc(f)) <= SCRIPTS) {
+        unsigned used = 0;
+
         for (i = 0; i < count; ++i) {
             if (fread(&scripts[i], sizeof scripts[i], 1, f) != 1 ||
-                scripts[i].len > SCRIPT_LEN)
+                scripts[i].len > SCRIPT_POOL - used)
                 break;
             scripts[i].name[SCRIPT_NAME] = '\0';
             for (n = 0; n < scripts[i].len; ++n) {
                 unsigned lo = (unsigned)fgetc(f);
 
-                script_keys[i][n] = (unsigned short)(lo | (unsigned)fgetc(f) << 8);
+                script_pool[used++] = (unsigned short)(lo | (unsigned)fgetc(f) << 8);
             }
         }
         if (i == count && !ferror(f)) {
             nscripts = count;
+            script_used = used;
             ok = 1;
-        }
+        } else
+            nscripts = script_used = 0; /* (partly read:  none) */
     }
     fclose(f);
     scripts_tap();
@@ -3607,8 +3639,9 @@ static int windows_view(odq_catalog *catalog, char *status)
                 mode = 9;
                 break;
             case A_LFINISH:
-                script_finish();
-                sprintf(status, "Script %s:  %u keys on %s.", learn.name,
+                sprintf(status, script_finish() ?
+                        "Script %s:  %u keys on %s." :
+                        "Script %s (%u keys, %s):  no room.", learn.name,
                         learn.len, key_name(learn.key));
                 menu = DV_MAIN;
                 if (t != 0)

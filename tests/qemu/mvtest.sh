@@ -100,7 +100,7 @@ MAXROOT=${MAXROOT:-$(cd "$ROOT/../Open386MAX" && pwd)}
 OUT=$ROOT/build/test-qemu
 TICK=$MAXROOT/build/TESTS/TICK.EXE
 export MTOOLS_SKIP_CHECK=1
-CASES=${*:-two mem serial comlat nodes samecom keys kill crit desk deskmany win rearr mrs tune dvpopt dvpwin setup colors blank lefthand ipx ipx7a ipxmany netbios spx tcpip rtc printer mvlaunch memstat dossvc video mark help catalog learn lquote shift reboot lpause dial scis paste ntf alw vntf swap noswap dvapi cwd ems gfx objs ipc kbd objq fields selects records mouse fieldops pointer pntf revive wobj panel menu demos countdn serve subtask worms launch ownwin subown wwrite wstream wquery crtc many progs}
+CASES=${*:-two mem serial comlat nodes samecom keys kill crit desk deskmany win rearr mrs tune dvpopt dvpwin setup colors blank lefthand ipx ipx7a ipxmany netbios spx tcpip rtc printer mvlaunch memstat dossvc video mark help catalog learn lmem lquote shift reboot lpause dial scis paste ntf alw vntf swap noswap dvapi cwd ems gfx objs ipc kbd objq fields selects records mouse fieldops pointer pntf revive wobj panel menu demos countdn serve subtask worms launch ownwin subown wwrite wstream wquery crtc many progs}
 PROGS=${PROGS:-XMSFUNC XMSLOCK EMSFUNC EMSMORE VCPIFUNC VDSFUNC V86FUNC INT15 A20 DPMIMISC RMCBNEST PMSTACK}
 JOBS=${JOBS:-6}
 EXPECT_VDSFUNC='physical = linear FAIL'
@@ -789,6 +789,27 @@ learn)
     check "Display Scripts:  hi on F6" "grep -q 'hi *F6' '$d/list.txt'"
     check "Save Scripts:  MAXVIEW.SCR" "grep -q '1 script(s) saved in MAXVIEW.SCR' '$d/saved.txt' && mtype -i '$d/test.img@@32256' ::/MAXVIEW.SCR | grep -q MVSCR1"
     check "DOS works afterwards" "grep -q '^learn end' '$d/end.txt'"
+    ;;
+lmem)
+    echo "== lmem:  Learn:  a script of 612 keys (DESQview 2.80:  about 950 in its 1024 bytes, measured), played back whole; SCRIPT_KEYS=64 cuts it there"
+    cfg=$OUT/MAXVIEW.CFG
+    printf 'D|DosOne|C:\\COMMAND.COM||64|640\r\n' > "$cfg"
+    L="key:shift-alt wait:Display_Scripts:10"
+    A=$(printf 'a,%.0s' $(seq 1 50)); K=""
+    for i in $(seq 1 12); do K="$K key:${A%,} key:ret"; done
+    for n in 1024 64; do
+        printf 'SCRIPT_KEYS=%s\r\n' $n > "$OUT/MAXVSET.INI"
+        CMD="C:\\MAXVIEW" END="wait:lmem_end:30" run lmem$n 0 "" \
+            "$ROOT/build/MAXVIEW.EXE $ROOT/build/MAXVTSR.COM $ROOT/build/MAXVANSI.COM $cfg $OUT/MAXVSET.INI" \
+            "wait:Open_Program:60 key:ret sleep:4 type:copy_con_C:\\L.TXT sleep:2 $L key:equal wait:press_the_key:10 key:f6 wait:its_name:10 key:x key:ret sleep:2 $K sleep:2 $L key:minus sleep:2 text:fin key:ctrl-z,ret sleep:3 type:copy_con_C:\\M.TXT sleep:2 key:f6 sleep:15 key:ctrl-z,ret sleep:3 key:alt wait:Switch_Windows:20 key:q wait:Are_you_sure:10 key:y gone:Switch_Windows:20 sleep:2 type:echo_lmem_end"
+    done
+    raw() { mtype -i "$OUT/$1/test.img@@32256" ::/$2 2>/dev/null; }
+    m1=$(raw lmem1024 M.TXT | wc -c); m2=$(raw lmem64 M.TXT | wc -c)
+    echo "  M.TXT $m1 and $m2 bytes"
+    check "612 keys learned (more than 256)" "grep -q 'Script x:  612 keys on F6' '$OUT/lmem1024/fin.txt'"
+    check "played back whole:  12 lines of 50 (624 bytes)" "[ $m1 = 624 ] && [ \"\$(raw lmem1024 L.TXT | md5sum)\" = \"\$(raw lmem1024 M.TXT | md5sum)\" ]"
+    check "SCRIPT_KEYS=64:  64 keys learned, played (51 + 13:  65 bytes)" "grep -q 'Script x:  64 keys on F6' '$OUT/lmem64/fin.txt' && [ $m2 = 65 ]"
+    check "DOS works afterwards" "grep -q '^lmem end' '$OUT/lmem1024/end.txt' && grep -q '^lmem end' '$OUT/lmem64/end.txt'"
     ;;
 lquote)
     echo "== lquote:  Learn's quoting character (\`):  swallowed, the next key to the program, not to its script; twice:  the character (as DESQview 2.80, measured)"

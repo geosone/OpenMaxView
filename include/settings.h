@@ -41,6 +41,7 @@ typedef struct odq_settings {
     /* Performance's Manage printer contention */
     unsigned printer;
     unsigned net_buffers;       /* MAXVTSR's network buffers (/N:, each) */
+    unsigned script_keys;       /* Learn:  a script's keys at most */
 } odq_settings;
 
 enum odq_settings_result {

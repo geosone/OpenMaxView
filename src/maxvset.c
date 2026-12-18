@@ -62,6 +62,7 @@ static const field fixed[] = {
     { 3, 6, 6, F_BOOL, 0, 1, AT(learn), "Use Learn (Shift+Alt)" },
     { 3, 10, 30, F_TEXT, 0, sizeof(((odq_settings *)0)->learn_quote),
       AT(learn_quote), "Quoting character" },
+    { 3, 15, 30, F_NUM, 64, 1024, AT(script_keys), "Keys in a script" },
     { 3, 17, 6, F_BOOL, 0, 1, AT(shift_states),
       "Separate shift states for each window" },
     { 4, 6, 6, F_BOOL, 0, 1, AT(mouse), "Use a mouse" },
@@ -475,6 +476,7 @@ static void print_settings(const odq_settings *settings)
     printf("BLANK=%u\n", settings->blank_minutes);
     printf("SYNC_VIDEO=%s\n", settings->sync_video ? "YES" : "NO");
     printf("NET_BUFFERS=%u\n", settings->net_buffers);
+    printf("SCRIPT_KEYS=%u\n", settings->script_keys);
     printf("PRINTER_CONTENTION=%s\n", settings->printer ? "YES" : "NO");
     printf("COLORS=%s\n", settings->colors ? "YES" : "NO");
     for (index = 0; index < 4; ++index)

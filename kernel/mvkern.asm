@@ -2076,7 +2076,9 @@ yield1: cli
         jmp     sched
 yield   endp
 
-; INT 16h:  a read without a key waits in the other tasks
+; INT 16h:  a read without a key waits in the other tasks; so does a task's
+; status poll without one from inside DOS (its CON driver's read, as COPY
+; CON:  DOS busy, no INT 28h, the other tasks else never run)
 int16   proc far
         cmp     cs:running,0
         je      i16_old
@@ -2085,7 +2087,27 @@ int16   proc far
         cmp     ah,10h
         je      i16_wait
         cmp     ah,20h
-        jne     i16_old
+        je      i16_wait
+        test    ah,0CEh         ; 01h, 11h, 21h
+        jnz     i16_old
+        test    ah,1
+        jz      i16_old
+        cmp     cs:cur,0        ; (not task 0's:  MAXVIEW's kbhit)
+        je      i16_old
+        push    ax
+        pushf
+        call    dword ptr cs:old16
+        pop     ax
+        jnz     i16_old         ; a key:  asked again
+        push    es
+        push    bx
+        les     bx,cs:sda_ptr
+        cmp     byte ptr es:[bx+1],0    ; InDOS
+        pop     bx
+        pop     es
+        je      i16_old
+        call    yield
+        jmp     short i16_old
 i16_wait:
         push    ax
 i16_poll:
