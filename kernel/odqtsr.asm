@@ -540,7 +540,11 @@ message_dispatch_plain:
         je      short int15_dispatch_pri
         cmp     bh,07h                ; GETPRI
         je      short int15_dispatch_pri
-        jmp     short int15_unknown_message
+        cmp     bh,10h                ; EOF
+        jne     short int15_unknown_message
+        or      bl,bl
+        jnz     short int15_unknown_message
+        jmp     int15_message_eof
 int15_dispatch_pri:
         or      bl,bl
         jnz     short int15_unknown_message
@@ -9721,6 +9725,42 @@ objectq_read_found:
 objectq_read_replace:
         mov     word ptr ss:[bp+10],0
         mov     word ptr ss:[bp+12],ax
+        pop     ax
+        pop     bp
+        jmp     int15_handled
+
+; EOF (AH=12h, BH=10h, BL=00h), the handle of a window object or a mailbox
+; on the stack:  replaced by 1 when the logical cursor of the window is past
+; its last row (AT puts it there), by 1 when the mailbox has no record,
+; else by 0 (other handles, the task's own window:  0).
+int15_message_eof:
+        push    bp
+        mov     bp,sp
+        push    ax
+        push    dx
+        push    si
+        xor     dx,dx                 ; (the result)
+        cmp     word ptr ss:[bp+10],0
+        jne     short eof_store
+        mov     ax,word ptr ss:[bp+12]
+        call    mailbox_validate
+        jc      short eof_window
+        cmp     word ptr cs:mailbox_count[si],0
+        jne     short eof_store
+        inc     dx
+        jmp     short eof_store
+eof_window:
+        call    wobj_validate
+        jc      short eof_store
+        mov     ax,word ptr cs:wobj_cursor[si]
+        cmp     al,byte ptr cs:wobj_size[si+1]
+        jb      short eof_store
+        inc     dx
+eof_store:
+        mov     word ptr ss:[bp+10],dx
+        mov     word ptr ss:[bp+12],0
+        pop     si
+        pop     dx
         pop     ax
         pop     bp
         jmp     int15_handled

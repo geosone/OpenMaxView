@@ -60,7 +60,7 @@ releases are useful only for version-qualified scheduler, communications and
 | `OPEN`/`CLOSE` | Timer and mailbox subset | Window, keyboard, pointer, panel and OBJECTQ behavior |
 | `ERASE` | Timer and mailbox subset | Windows, input queues, pointers and OBJECTQs |
 | `STATUS` | Timer/mailbox subset | Keyboard, pointer, panel and OBJECTQ status contracts |
-| `EOF` | Missing | Window and mailbox results |
+| `EOF` | Window objects (`eof` test:  the cursor past the last row, set by AT, gives 1) and mailboxes (no record gives 1), BL=00h | The task's own window, the BL=01h-03h and 0Ch/0Dh forms; DESQview's meaning for mailboxes is unknown (RBIL: ???), 1 for empty is a guess |
 | `AT` | Foreground window implemented | Private-window cursors, alternate stream modes and non-foreground selectors |
 | `SETNAME`/`GETNAME` | Bounded explicit-handle implementation | Task-default selectors and names over 32 bytes |
 | `READN` | Missing | Bounded window/object reads |

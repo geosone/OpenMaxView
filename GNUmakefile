@@ -137,6 +137,12 @@ $(BUILD)/priprb.obj: tests/priprb.asm | $(BUILD)
 $(BUILD)/PRIPRB.COM: $(BUILD)/priprb.obj
 	cd $(BUILD) && $(JWLINK) format dos com name PRIPRB.COM option quiet option map=PRIPRB.MAP file priprb.obj
 
+$(BUILD)/eofprb.obj: tests/eofprb.asm | $(BUILD)
+	$(JWASM) -Zm -c -q -W1 -Fo$@ $<
+
+$(BUILD)/EOFPRB.COM: $(BUILD)/eofprb.obj
+	cd $(BUILD) && $(JWLINK) format dos com name EOFPRB.COM option quiet option map=EOFPRB.MAP file eofprb.obj
+
 $(BUILD)/numprb.obj: tests/numprb.asm | $(BUILD)
 	$(JWASM) -Zm -c -q -W1 -Fo$@ $<
 
