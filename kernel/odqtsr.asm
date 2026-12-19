@@ -624,6 +624,10 @@ int15_not_ostack:
         je      int15_stop
         cmp     ax,101Eh              ; START
         je      int15_start
+        cmp     ax,1021h              ; PGMINT
+        jne     short int15_not_pgmint
+        jmp     int15_pgmint
+int15_not_pgmint:
         cmp     ax,101Fh              ; DISPEROR
         jne     short int15_not_disperor
         jmp     int15_disperor
@@ -1435,6 +1439,24 @@ int15_run_stop_done:
         pop     bx
         pop     ax
         pop     dx
+        jmp     int15_handled
+
+; PGMINT (AX=1021h), BX = the handle of a task (not the caller's), DX:CX =
+; a FAR routine:  the core enters it the next time that task runs outside of
+; DOS (INT 15h DEF3h), as by an interrupt (it ends with IRET).  Registers kept.
+int15_pgmint:
+        push    ax
+        push    bx
+        mov     ax,bx
+        call    task_validate         ; CF clear:  AX = number + 1
+        jc      short int15_pgmint_done
+        dec     ax
+        mov     bx,ax
+        mov     ax,0DEF3h
+        int     15h
+int15_pgmint_done:
+        pop     bx
+        pop     ax
         jmp     int15_handled
 
 ; POSTTASK (AX=102Bh), BX = the handle of a task:  its OBJECTQ gives the

@@ -125,6 +125,12 @@ $(BUILD)/stopprb.obj: tests/stopprb.asm | $(BUILD)
 $(BUILD)/STOPPRB.COM: $(BUILD)/stopprb.obj
 	cd $(BUILD) && $(JWLINK) format dos com name STOPPRB.COM option quiet option map=STOPPRB.MAP file stopprb.obj
 
+$(BUILD)/pgmprb.obj: tests/pgmprb.asm | $(BUILD)
+	$(JWASM) -Zm -c -q -W1 -Fo$@ $<
+
+$(BUILD)/PGMPRB.COM: $(BUILD)/pgmprb.obj
+	cd $(BUILD) && $(JWLINK) format dos com name PGMPRB.COM option quiet option map=PGMPRB.MAP file pgmprb.obj
+
 $(BUILD)/numprb.obj: tests/numprb.asm | $(BUILD)
 	$(JWASM) -Zm -c -q -W1 -Fo$@ $<
 

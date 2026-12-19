@@ -102,6 +102,7 @@ TS_READY        equ 1
 TS_DONE         equ 2
 SWAPPED         equ 8000h       ; T_HOLD:  swapped out
 STOPPED         equ 4000h       ; T_HOLD:  stopped (STOP, AX=101Dh)
+PGMAX           equ 2           ; PGMINTs (AX=1021h) waiting (all tasks)
 
 ; errors (mvk_init, mvk_create, mvk_start)
 MVE_NOQPI       equ 1           ; no QPI entry point
@@ -155,6 +156,8 @@ TASK    ends
 MVKDATA segment para at 0
 cdtab   dd      8 dup (?)       ; IRQ0-7 calldown table (QPI copies it)
 cdtab2  dd      8 dup (?)       ; IRQ8-15 (1C03h)
+pgown   dw      PGMAX dup (?)   ; PGMINTs waiting:  the TASK (offset) they
+pgfar   dd      PGMAX dup (?)   ;   are for (0:  free), their FAR routines
 kstk    db      KSTACK dup (?)
 kstktop label   word
 istk    db      ISTACK dup (?)
@@ -170,7 +173,7 @@ dvinit  db      DVINITMAX dup (?) ; MAXVTSR's state at mvk_init:  new tasks
 tasks   TASK    MAXTASK dup (<>) ; (last:  mvk_datasize's count of them)
 kdata_end label byte
 MVKDATA ends
-KDATASIZE equ   MAXTASK*(size TASK) + 32 + KSTACK + ISTACK + 4096 + 1024 + 80 + 128 + CDSMAX + SDAMAX + DVSTMAX + DVINITMAX
+KDATASIZE equ   MAXTASK*(size TASK) + 32 + KSTACK + ISTACK + 4096 + 1024 + 80 + 128 + CDSMAX + SDAMAX + DVSTMAX + DVINITMAX + PGMAX*6
         .erre   KDATASIZE LE 0FFF0h, <kernel data over 64KB:  MAXTASK, SDAMAX, CDSMAX>
 
         .code
@@ -250,6 +253,8 @@ newfg    dw     0               ; wanted (hotkey)
 kfocus   dw     0               ; task getting the keys
 wantsw   dw     0               ; scheduler:  switch tasks
 yieldf   dw     0               ; scheduler:  the task waits
+pgip     dw     0               ; pgmtask:  the routine
+pgcs     dw     0
 i28seen  dw     0               ; polls left after INT 28h without a yield of their own
 altpend  dw     0               ; Alt pressed, no other key since
 dvkey    dw     0               ; Alt alone:  task 0
@@ -503,6 +508,7 @@ mvk_init_ proc near
         pop     es
         mov     [bx].T_VESA,0
         mov     [bx].T_HOLD,0
+        call    pgclr_bx
         mov     [bx].T_FRZ,0
         mov     [bx].T_EXCL,0
         mov     [bx].T_STATE,TS_READY
@@ -624,6 +630,7 @@ cr_have:
         mov     [di].T_VPG,0    ; (vpg_alloc fills them all)
         mov     [di].T_VESA,0
         mov     [di].T_HOLD,0
+        call    pgclr_di
         mov     [di].T_FRZ,0
         mov     [di].T_EXCL,0
         mov     [di].T_PARENT,0
@@ -1861,6 +1868,60 @@ kt_ret: pop     es
 killtask endp
 
 ;----------------------------------------------------------------------------
+; the task at DI just switched to (its context, DS = kernel data, its stack
+; with the frame the scheduler pops) has PGMINTs waiting and is not in DOS:
+; each gets an IRET frame of its own under the regs (the oldest deepest, so
+; the last one runs first).  Registers but SS:SP and DS are lost.
+pgmtask proc near
+        xor     si,si           ; any for this task?
+        mov     ax,di
+pgm_s:  cmp     pgown[si],ax
+        je      pgm_any
+        add     si,2
+        cmp     si,PGMAX*2
+        jb      pgm_s
+        ret
+pgm_any:
+        les     bx,cs:sda_ptr
+        cmp     word ptr es:[bx],0
+        jne     pgm_none
+        pop     cx              ; (the stack moves)
+        xor     bx,bx           ; the oldest first
+pg_loop:
+        cmp     pgown[bx],ax
+        jne     pg_next
+        mov     pgown[bx],0
+        push     bx
+        shl     bx,1
+        mov     si,word ptr pgfar[bx]
+        mov     dx,word ptr pgfar[bx+2]
+        pop     bx
+        mov     cs:pgip,si
+        mov     cs:pgcs,dx
+        mov     bp,sp           ; the 40 bytes of regs move down by 6
+        sub     sp,6
+        xor     si,si
+pg_cp:  mov     dx,ss:[bp+si]
+        mov     ss:[bp+si-6],dx
+        add     si,2
+        cmp     si,40
+        jb      pg_cp
+        mov     dx,cs:pgip      ; the frame of the routine, the flags those
+        mov     ss:[bp+34],dx   ; of the interrupted code
+        mov     dx,cs:pgcs
+        mov     ss:[bp+36],dx
+        mov     dx,ss:[bp+44]
+        mov     ss:[bp+38],dx
+pg_next:
+        add     bx,2
+        cmp     bx,PGMAX*2
+        jb      pg_loop
+        jmp     cx
+pgm_none:
+        ret
+pgmtask endp
+
+;----------------------------------------------------------------------------
 ; IRQ0 calldown:  timer, then maybe the next task or another foreground
 irq0    proc far
         int     08h             ; the task's timer chain (BIOS:  EOI)
@@ -2033,9 +2094,12 @@ endif
         mov     ss,[di].T_SS
         mov     sp,[di].T_SP
         cmp     [di].T_KILL,0
-        je      @F
+        je      pg_try
         call    killtask
-@@:     call    slice
+        jmp     short pg_done
+pg_try: call    pgmtask
+pg_done:
+        call    slice
         mov     cs:qleft,ax
 irq0_no:
         pop     gs
@@ -2162,6 +2226,8 @@ int15   proc far
         je      i15_tkill
         cmp     ax,0DEF2h       ; (MAXVTSR:  STOP / START of task BX)
         je      i15_tstop
+        cmp     ax,0DEF3h       ; (MAXVTSR:  PGMINT of task BX)
+        je      i15_tpgm
         cmp     ax,0DE07h       ; APPNUM
         jne     i15_old
         mov     ax,cs:cur
@@ -2193,6 +2259,70 @@ i15_tstop:
 @@:     pop     ds
         pop     bx
         iret
+; PGMINT (INT 15h AX=1021h, MAXVTSR finds the task of the handle):  BX =
+; the task, DX:CX = the FAR routine.  It is entered the next time the task
+; runs outside of DOS, as by an interrupt (the interrupted frame under it:
+; it ends with IRET); several:  the last one first.  Not for the caller
+; itself, an ended task or one with PGMAX of them waiting.
+i15_tpgm:
+        push    ax
+        push    bx
+        push    si
+        push    ds
+        pushf
+        cli
+        cmp     bx,cs:ntasks
+        jae     tp_out
+        cmp     bx,cs:cur
+        je      tp_out
+        mov     ds,cs:kseg
+        call    taskptr
+        cmp     [bx].T_STATE,TS_READY
+        jne     tp_out
+        xor     si,si
+tp_f:   cmp     pgown[si],0     ; a free place (the oldest are the first)
+        je      tp_set
+        add     si,2
+        cmp     si,PGMAX*2
+        jb      tp_f
+        jmp     short tp_out
+tp_set: mov     pgown[si],bx
+        shl     si,1
+        mov     word ptr pgfar[si],cx
+        mov     word ptr pgfar[si+2],dx
+tp_out: popf
+        pop     ds
+        pop     si
+        pop     bx
+        pop     ax
+        iret
+; the PGMINTs of the task at AX (its slot is new):  none
+pgclr   proc near
+        push    si
+        xor     si,si
+@@:     cmp     pgown[si],ax
+        jne     pgclr1
+        mov     pgown[si],0
+pgclr1: add     si,2
+        cmp     si,PGMAX*2
+        jb      @B
+        pop     si
+        ret
+pgclr   endp
+pgclr_bx proc near
+        push    ax
+        mov     ax,bx
+        call    pgclr
+        pop     ax
+        ret
+pgclr_bx endp
+pgclr_di proc near
+        push    ax
+        mov     ax,di
+        call    pgclr
+        pop     ax
+        ret
+pgclr_di endp
 i15_pause:
         call    yield
         iret
@@ -2433,6 +2563,7 @@ th_have:
         mov     [di].T_CRIT,0
         mov     [di].T_VESA,0
         mov     [di].T_HOLD,0
+        call    pgclr_di
         mov     [di].T_FRZ,0
         mov     [di].T_EXCL,0
         mov     [di].T_EXIT,0FFFFh
