@@ -100,14 +100,14 @@ MAXROOT=${MAXROOT:-$(cd "$ROOT/../Open386MAX" && pwd)}
 OUT=$ROOT/build/test-qemu
 TICK=$MAXROOT/build/TESTS/TICK.EXE
 export MTOOLS_SKIP_CHECK=1
-CASES=${*:-two mem serial comlat nodes samecom keys kill crit desk deskmany win rearr mrs tune dvpopt dvpwin setup colors blank lefthand ipx ipx7a ipxmany netbios spx tcpip rtc printer mvlaunch memstat dossvc video mark help catalog learn lmem lquote shift reboot lpause dial scis paste ntf alw vntf swap noswap dvapi stop pgmint diserr poswin cwd ems gfx objs ipc kbd objq fields selects records mouse fieldops pointer pntf revive wobj panel menu demos countdn serve subtask worms launch ownwin subown wwrite wstream wquery crtc many progs}
+CASES=${*:-two mem serial comlat nodes samecom keys kill crit desk deskmany win rearr mrs tune dvpopt dvpwin setup colors blank lefthand ipx ipx7a ipxmany netbios spx tcpip rtc printer mvlaunch memstat dossvc video mark help catalog learn lmem lquote shift reboot lpause dial scis paste ntf alw vntf swap noswap dvapi stop pgmint setpri diserr poswin cwd ems gfx objs ipc kbd objq fields selects records mouse fieldops pointer pntf revive wobj panel menu demos countdn serve subtask worms launch ownwin subown wwrite wstream wquery crtc many progs}
 PROGS=${PROGS:-XMSFUNC XMSLOCK EMSFUNC EMSMORE VCPIFUNC VDSFUNC V86FUNC INT15 A20 DPMIMISC RMCBNEST PMSTACK}
 JOBS=${JOBS:-6}
 EXPECT_VDSFUNC='physical = linear FAIL'
 [ -s "$TICK" ] || { echo "no $TICK (make -C $MAXROOT TESTS)"; exit 2; }
 rm -f "$ROOT/build/mvkern.obj" "$ROOT/build/MVRUN.EXE"
 make -s -C "$ROOT" MVDEBUG=${MVDEBUG:-0} build/MVRUN.EXE build/MEMPROBE.COM \
-    build/KEYPROBE.COM build/CRITPRB.COM build/MAXVIEW.EXE build/DVTASK.COM build/STOPPRB.COM build/ERRPRB.COM build/POSWPRB.COM build/PGMPRB.COM \
+    build/KEYPROBE.COM build/CRITPRB.COM build/MAXVIEW.EXE build/DVTASK.COM build/STOPPRB.COM build/ERRPRB.COM build/POSWPRB.COM build/PGMPRB.COM build/PRIPRB.COM \
     build/MAXVTSR.COM build/CWDPROBE.COM build/EMSPROBE.COM build/GFXPROBE.COM build/LEAKPRB.COM build/IPCPRB.COM \
     build/MAXVANSI.COM build/KBDPRB.COM build/WINPRB.COM build/STRPRB.COM build/QRYPRB.COM build/CRTPRB.COM \
     build/OBQPRB.COM build/NTFPRB.COM build/FLDPRB.COM build/SELPRB.COM build/NUMPRB.COM build/MSEPRB.COM build/BCSPRB.COM build/PTRPRB.COM build/WOBPRB.COM build/MENU.COM build/HELLO.COM build/MOUSE.COM build/COUNTDN.COM build/SERVE.COM build/ASK.COM build/SUBPRB.COM build/WORMS.COM build/LAUNCH.COM build/OWNPRB.COM build/SOWPRB.COM build/SERPRB.COM build/PANPRB.COM build/ALWPRB.COM build/IPXPRB.COM build/NBPRB.COM build/SPXPRB.COM build/RTCPRB.COM build/PRNPRB.COM build/MVTEST.PLB || exit 2
@@ -1087,6 +1087,16 @@ pgmint)
     check "MVRUN ended" "grep -q 'MVRUN: done' '$OUT/pgmint/end.txt'"
     check "both routines ran in the victim, the last PGMINT first" "[ '$o' = 21 ]"
     check "the victim went on counting after them" "[ -n '$r' ] && [ '$r' -gt 1000 ]"
+    ;;
+setpri)
+    echo "== setpri:  SETPRI / GETPRI (AH=12h BH=06h/07h), the OBJECTQ gives the higher priority first"
+    printf 'C:\\MAXVTSR.COM\r\nC:\\PRIPRB.COM C:\\P.TXT\r\n' > "$OUT/P.BAT"
+    CMD="C:\\P.BAT" run setpri 20 "" "$OUT/P.BAT $ROOT/build/MAXVTSR.COM $ROOT/build/PRIPRB.COM"
+    p=$(file setpri P.TXT | tr '\n' '|')
+    echo "  P: $p"
+    a=$(echo "$p" | sed -n 's/.*A \([0-9A-F]*:[0-9A-F]*\)|.*/\1/p'); b=$(echo "$p" | sed -n 's/.*|B \([0-9A-F]*:[0-9A-F]*\)|.*/\1/p')
+    check "GETPRI:  A 0Ah (the default), B 15h" "echo '$p' | grep -q 'pri A 0000000A B 00000015'"
+    check "READ 07h:  B (15h) first, then A" "echo '$p' | grep -q 'r1 4 $b|r2 4 $a|' || echo '$p' | grep -q 'r1 4 $b.*r2 4 $a'"
     ;;
 diserr)
     echo "== diserr:  DISPEROR (INT 15h AX=101Fh), the pop-up error window, closed with ESC"

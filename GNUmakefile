@@ -131,6 +131,12 @@ $(BUILD)/pgmprb.obj: tests/pgmprb.asm | $(BUILD)
 $(BUILD)/PGMPRB.COM: $(BUILD)/pgmprb.obj
 	cd $(BUILD) && $(JWLINK) format dos com name PGMPRB.COM option quiet option map=PGMPRB.MAP file pgmprb.obj
 
+$(BUILD)/priprb.obj: tests/priprb.asm | $(BUILD)
+	$(JWASM) -Zm -c -q -W1 -Fo$@ $<
+
+$(BUILD)/PRIPRB.COM: $(BUILD)/priprb.obj
+	cd $(BUILD) && $(JWLINK) format dos com name PRIPRB.COM option quiet option map=PRIPRB.MAP file priprb.obj
+
 $(BUILD)/numprb.obj: tests/numprb.asm | $(BUILD)
 	$(JWASM) -Zm -c -q -W1 -Fo$@ $<
 

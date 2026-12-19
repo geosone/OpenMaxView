@@ -53,7 +53,7 @@ releases are useful only for version-qualified scheduler, communications and
 | `ADDR` / window `CONNECT` | Mailbox `ADDR` implemented | Multi-task sender identity and attached-window behavior |
 | `READ` | Ready mailbox records | Scheduler-backed empty waits and other object classes |
 | `WRITE` | Absolute timers and status-zero mailbox records | Window streams and other writable object classes |
-| `SETPRI`/`GETPRI` | Missing | OBJECTQ ordering |
+| `SETPRI`/`GETPRI` | Timer, mailbox and pointer handles with BL=00h (`setpri` test:  the later one with the higher priority is read first) | Window handles (task CPU priority), the BL=01h-05h forms, keyboard priority (the keyboard stays last, a POSTTASK first); only a signed word is kept |
 | `SIZEOF`/`LEN` | Timer and mailbox subset | Window, keyboard, pointer, panel and OBJECTQ meanings |
 | `ADDTO` | Timers and by-value mailbox records | Window data/attribute writes and other object classes |
 | `SUBFROM` | Bounded by-reference mailbox records | Object flags and OBJECTQ removal |

@@ -536,7 +536,15 @@ message_dispatch_plain:
         je      short int15_dispatch_timer_query
         cmp     bh,14h                ; LOCK
         je      short int15_dispatch_lock
+        cmp     bh,06h                ; SETPRI
+        je      short int15_dispatch_pri
+        cmp     bh,07h                ; GETPRI
+        je      short int15_dispatch_pri
         jmp     short int15_unknown_message
+int15_dispatch_pri:
+        or      bl,bl
+        jnz     short int15_unknown_message
+        jmp     int15_message_pri
 int15_dispatch_lock:
         jmp     int15_message_lock
 int15_dispatch_handle:
@@ -2563,6 +2571,7 @@ message_new_pointer_found:
         mov     word ptr cs:pointer_flags[si],ax
         mov     word ptr cs:pointer_count[si],ax
         mov     word ptr cs:pointer_noted[si],ax
+        mov     word ptr cs:pointer_pri[si],ax
         mov     word ptr cs:pointer_last[si],0FFFFh
         mov     ax,word ptr cs:pointer_handle_segments[si]
         mov     word ptr cs:message_result_ptr_seg,ax
@@ -2581,6 +2590,7 @@ message_new_found:
         mov     word ptr cs:timer_open[si],0
         mov     word ptr cs:timer_state[si],0
         mov     word ptr cs:timer_noted[si],0
+        mov     word ptr cs:timer_pri[si],0
         push    ax
         call    caller_tag
         xor     ah,ah
@@ -2607,6 +2617,7 @@ message_new_mailbox_found:
         mov     word ptr cs:mailbox_status[si],0
         mov     word ptr cs:mailbox_sender[si],0
         mov     word ptr cs:mailbox_flags[si],0
+        mov     word ptr cs:mailbox_pri[si],0
         mov     word ptr cs:mailbox_lock_count[si],0
         mov     word ptr cs:mailbox_lock_waiter[si],0
         mov     word ptr cs:mailbox_name_length[si],0
@@ -9615,6 +9626,10 @@ objectq_read_wait:
         add     ax,word ptr cs:task_objects_base
         jmp     objectq_read_found
 objectq_read_unposted:
+        call    objq_best_ready       ; the best priority of the ready ones
+        jnc     short objectq_read_some
+        jmp     objectq_read_keys
+objectq_read_some:
         xor     si,si
         mov     cx,TIMER_SLOT_COUNT
 objectq_read_timer:
@@ -9628,6 +9643,9 @@ objectq_read_timer:
         call    timer_elapsed         ; (expired:  state 2)
         pop     dx
         cmp     word ptr cs:timer_state[si],2
+        jne     short objectq_read_timer_next
+        mov     ax,word ptr cs:timer_pri[si]
+        cmp     ax,word ptr cs:objq_best
         jne     short objectq_read_timer_next
         mov     word ptr cs:timer_noted[si],1
         mov     ax,word ptr cs:timer_handle_segments[si]
@@ -9645,6 +9663,9 @@ objectq_read_mailbox:
         mov     ax,word ptr cs:mailbox_noted[si]
         cmp     ax,word ptr cs:mailbox_count[si]
         jae     short objectq_read_mailbox_next
+        mov     ax,word ptr cs:mailbox_pri[si]
+        cmp     ax,word ptr cs:objq_best
+        jne     short objectq_read_mailbox_next
         inc     word ptr cs:mailbox_noted[si]
         mov     ax,word ptr cs:mailbox_handle_segments[si]
         jmp     short objectq_read_found
@@ -9663,12 +9684,16 @@ objectq_read_pointer:
         je      short objectq_read_pointer_next
         cmp     word ptr cs:pointer_noted[si],0
         jne     short objectq_read_pointer_next
+        mov     ax,word ptr cs:pointer_pri[si]
+        cmp     ax,word ptr cs:objq_best
+        jne     short objectq_read_pointer_next
         mov     word ptr cs:pointer_noted[si],1
         mov     ax,word ptr cs:pointer_handle_segments[si]
         jmp     objectq_read_found
 objectq_read_pointer_next:
         add     si,2
         loop    objectq_read_pointer
+objectq_read_keys:
         mov     ah,1                  ; a key:  for the keyboard object
         int     16h                   ; of the task's window on top (else
         jz      short objectq_read_pause ; one opened to a window object),
@@ -9699,6 +9724,148 @@ objectq_read_replace:
         pop     ax
         pop     bp
         jmp     int15_handled
+
+; SETPRI / GETPRI (AH=12h, BH=06h / 07h, BL=00h), the handle of a timer,
+; mailbox or pointer on the stack (SETPRI:  the priority under it):  the
+; OBJECTQ's READ gives the ready object of the highest priority first (the
+; default is 0Ah; a signed word is kept).  Other handles:  GETPRI gives 0Ah,
+; SETPRI nothing.
+int15_message_pri:
+        push    bp
+        mov     bp,sp
+        push    ax
+        push    cx
+        push    dx
+        push    si
+        xor     dx,dx
+        cmp     word ptr ss:[bp+10],0
+        jne     short pri_none
+        mov     ax,word ptr ss:[bp+12]
+        mov     cx,word ptr ss:[bp+14]
+        sub     cx,0Ah
+        call    timer_validate
+        jc      short pri_mailbox
+        lea     si,timer_pri[si]
+        jmp     short pri_have
+pri_mailbox:
+        call    mailbox_validate
+        jc      short pri_pointer
+        lea     si,mailbox_pri[si]
+        jmp     short pri_have
+pri_pointer:
+        call    pointer_validate
+        jc      short pri_none
+        lea     si,pointer_pri[si]
+pri_have:
+        cmp     bh,07h
+        je      short pri_get
+        mov     word ptr cs:[si],cx
+        jmp     short pri_done
+pri_get:
+        mov     ax,word ptr cs:[si]
+        add     ax,0Ah
+        cwd
+        jmp     short pri_store
+pri_none:
+        mov     ax,0Ah
+        xor     dx,dx
+pri_store:
+        cmp     bh,07h
+        jne     short pri_done
+        mov     word ptr ss:[bp+10],ax
+        mov     word ptr ss:[bp+12],dx
+        pop     si
+        pop     dx
+        pop     cx
+        pop     ax
+        pop     bp
+        jmp     int15_handled
+pri_done:
+        pop     si
+        pop     dx
+        pop     cx
+        pop     ax
+        call    message_shift8
+        pop     bp
+        add     sp,8
+        jmp     int15_handled
+
+; CF clear:  a timer, mailbox or pointer of the task with tag DX is ready
+; for its OBJECTQ, objq_best the highest of their priorities (signed).
+objq_best_ready:
+        push    ax
+        push    cx
+        push    si
+        mov     word ptr cs:objq_have,0
+        mov     word ptr cs:objq_best,8000h
+        xor     si,si
+        mov     cx,TIMER_SLOT_COUNT
+obr_timer:
+        cmp     word ptr cs:timer_used[si],0
+        je      short obr_timer_next
+        cmp     word ptr cs:timer_owner[si],dx
+        jne     short obr_timer_next
+        cmp     word ptr cs:timer_noted[si],0
+        jne     short obr_timer_next
+        push    dx
+        call    timer_elapsed
+        pop     dx
+        cmp     word ptr cs:timer_state[si],2
+        jne     short obr_timer_next
+        mov     ax,word ptr cs:timer_pri[si]
+        call    obr_take
+obr_timer_next:
+        add     si,2
+        loop    obr_timer
+        xor     si,si
+        mov     cx,MAILBOX_SLOT_COUNT
+obr_mailbox:
+        cmp     word ptr cs:mailbox_used[si],0
+        je      short obr_mailbox_next
+        cmp     word ptr cs:mailbox_owner[si],dx
+        jne     short obr_mailbox_next
+        mov     ax,word ptr cs:mailbox_noted[si]
+        cmp     ax,word ptr cs:mailbox_count[si]
+        jae     short obr_mailbox_next
+        mov     ax,word ptr cs:mailbox_pri[si]
+        call    obr_take
+obr_mailbox_next:
+        add     si,2
+        loop    obr_mailbox
+        call    pointer_poll
+        xor     si,si
+        mov     cx,POINTER_SLOT_COUNT
+obr_pointer:
+        cmp     word ptr cs:pointer_used[si],0
+        je      short obr_pointer_next
+        cmp     word ptr cs:pointer_owner[si],dx
+        jne     short obr_pointer_next
+        cmp     word ptr cs:pointer_count[si],0
+        je      short obr_pointer_next
+        cmp     word ptr cs:pointer_noted[si],0
+        jne     short obr_pointer_next
+        mov     ax,word ptr cs:pointer_pri[si]
+        call    obr_take
+obr_pointer_next:
+        add     si,2
+        loop    obr_pointer
+        pop     si
+        pop     cx
+        pop     ax
+        cmp     word ptr cs:objq_have,0
+        jne     short obr_yes
+        stc
+        ret
+obr_yes:
+        clc
+        ret
+obr_take:
+        mov     word ptr cs:objq_have,1
+        cmp     ax,word ptr cs:objq_best
+        jle     short obr_take_no
+        mov     word ptr cs:objq_best,ax
+obr_take_no:
+        ret
 
 ; AX = the keyboard of the task with tag AX (task_validate's).
 keyboard_of:
@@ -10212,6 +10379,7 @@ task_mailbox_new:
         mov     word ptr cs:mailbox_status[si],0
         mov     word ptr cs:mailbox_sender[si],0
         mov     word ptr cs:mailbox_flags[si],0
+        mov     word ptr cs:mailbox_pri[si],0
         mov     word ptr cs:mailbox_lock_count[si],0
         mov     word ptr cs:mailbox_lock_waiter[si],0
         mov     word ptr cs:mailbox_name_length[si],0
@@ -10282,6 +10450,7 @@ mailbox_release:
         mov     word ptr cs:mailbox_status[si],0
         mov     word ptr cs:mailbox_sender[si],0
         mov     word ptr cs:mailbox_flags[si],0
+        mov     word ptr cs:mailbox_pri[si],0
         mov     word ptr cs:mailbox_lock_count[si],0
         mov     word ptr cs:mailbox_lock_waiter[si],0
         mov     word ptr cs:mailbox_name_length[si],0
@@ -12677,6 +12846,7 @@ pointer_open   dw POINTER_SLOT_COUNT dup(0) ; OPEN to a window
 pointer_flags  dw POINTER_SLOT_COUNT dup(0) ; ADDTO/SUBFROM bits
 pointer_count  dw POINTER_SLOT_COUNT dup(0) ; 1:  a message waits
 pointer_noted  dw POINTER_SLOT_COUNT dup(0) ; 1:  given by the OBJECTQ
+pointer_pri    dw POINTER_SLOT_COUNT dup(0) ; SETPRI:  the priority - 0Ah
 pointer_last   dw POINTER_SLOT_COUNT dup(0) ; the last cell (movement)
 POINTER_OBJECT_PAD equ (16 - ((($ - start) + 100h) mod 16)) mod 16
         db      POINTER_OBJECT_PAD dup (0) ; (segment:0000 handles)
@@ -12704,6 +12874,7 @@ timer_open     dw TIMER_SLOT_COUNT dup(0)
 timer_state    dw TIMER_SLOT_COUNT dup(0)
 timer_owner    dw TIMER_SLOT_COUNT dup(0) ; caller_tag at NEW
 timer_noted    dw TIMER_SLOT_COUNT dup(0) ; 1:  its expiry was in the OBJECTQ
+timer_pri      dw TIMER_SLOT_COUNT dup(0) ; SETPRI:  the priority - 0Ah
 timer_start_lo dw TIMER_SLOT_COUNT dup(0)
 timer_start_hi dw TIMER_SLOT_COUNT dup(0)
 timer_duration_lo dw TIMER_SLOT_COUNT dup(0)
@@ -12745,6 +12916,9 @@ mailbox_lock_waiter dw MAILBOX_SLOT_COUNT dup(0) ; a task waiting for it
 mailbox_name_length dw MAILBOX_SLOT_COUNT dup(0)
 mailbox_count  dw MAILBOX_SLOT_COUNT dup(0)
 mailbox_noted  dw MAILBOX_SLOT_COUNT dup(0) ; of them, given by the OBJECTQ
+mailbox_pri    dw MAILBOX_SLOT_COUNT dup(0) ; SETPRI:  the priority - 0Ah
+objq_best      dw 0                         ; the OBJECTQ's best ready priority
+objq_have      dw 0
 mailbox_head   dw MAILBOX_SLOT_COUNT dup(0)
 mailbox_tail   dw MAILBOX_SLOT_COUNT dup(0)
 mailbox_bytes  dw MAILBOX_SLOT_COUNT dup(0)
