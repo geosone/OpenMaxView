@@ -53,37 +53,29 @@ start:
         cmp     role,'C'
         je      control
 
-; the victim
+; the victim:  its handle in V.TXT (committed), counting for 20 s
         mov     ax,1200h        ; HANDLE 01h:  the current task
         mov     bx,0001h
         int     15h
         pop     dx
         pop     ax
         mov     myhnd,ax
-        push    ax
-        mov     bl,CMOSHND
-        call    cmosw
-        pop     ax
-        mov     bl,CMOSHND+1
-        xchg    al,ah
-        call    cmosw
         mov     si,offset t_handle
         call    puts
         mov     ax,myhnd
         call    puthex
         call    putnl
-        xor     eax,eax
-        call    putcnt
-vloop:  cli                     ; counting (the controller interrupts it)
-        call    getcnt
-        inc     eax
-        call    putcnt
-        sti
-        mov     bl,CMOSFLG
-        call    cmosr
-        cmp     al,1
-        jne     vloop
-        mov     si,offset t_order
+        push    es
+        push    40h
+        pop     es
+        mov     bx,es:[6Ch]
+vloop:  inc     dword ptr cnt   ; counting 20 s (no DOS, no BIOS call)
+        mov     ax,es:[6Ch]
+        sub     ax,bx
+        cmp     ax,20 * 18
+        jb      vloop
+        pop     es
+vend:   mov     si,offset t_order
         call    puts
         mov     si,offset order
 @@:     lodsb
@@ -94,7 +86,7 @@ vloop:  cli                     ; counting (the controller interrupts it)
 @@:     call    putnl
         mov     si,offset t_ret
         call    puts
-        call    getcnt
+        mov     eax,cnt
         call    putdec32
         call    putnl
         jmp     done
@@ -104,38 +96,66 @@ r1:     push    bx
         mov     byte ptr cs:order[bx],'1'
         inc     cs:ocnt
         pop     bx
-        iret
+        retf
 r2:     push    bx
         mov     bx,cs:ocnt
         mov     byte ptr cs:order[bx],'2'
         inc     cs:ocnt
         pop     bx
-        iret
+        retf
 
-; the controller:  the victim's handle (10 s at most)
+; the controller:  the victim's handle from V.TXT (10 s at most), two
+; PGMINTs, then the stop file
 control:
         push    es
         push    40h
         pop     es
         mov     si,es:[6Ch]
-@@:     mov     ax,1000h
+cwait:  mov     ax,1000h
         int     15h
-        mov     bl,CMOSHND
-        call    cmosr
-        mov     dl,al
-        mov     bl,CMOSHND+1
-        call    cmosr
-        mov     dh,al
-        mov     cx,dx
-        mov     ax,es:[6Ch]
+        mov     ax,3D00h        ; V.TXT, "handle HHHH"
+        mov     dx,offset vname
+        int     21h
+        jc      short cagain
+        mov     bx,ax
+        mov     ah,3Fh
+        mov     cx,16
+        mov     dx,offset rbuf
+        int     21h
+        pushf
+        push    ax
+        mov     ah,3Eh
+        int     21h
+        pop     ax
+        popf
+        jc      short cagain
+        cmp     ax,13           ; "handle HHHH" CR LF
+        jb      short cagain
+        mov     bx,offset rbuf+7
+        call    parsehex
+        jnc     short cgot
+cagain: mov     ax,es:[6Ch]
         sub     ax,si
         cmp     ax,182
-        jae     fail
-        or      cx,cx
-        jz      @B
+        jb      cwait
+        push    cs
         pop     es
-        mov     vhnd,cx
-        call    sample          ; let it count
+        mov     si,offset t_to
+        call    puts
+        mov     si,offset rbuf
+        mov     cx,12
+@@:     lodsb
+        cmp     al,' '
+        jae     short $+4
+        mov     al,'.'
+        stosb
+        loop    @B
+        call    putnl
+        jmp     fail
+cgot:   pop     es
+        mov     vhnd,ax
+        mov     cx,18           ; let it count
+        call    busy
         mov     bx,vhnd
         mov     dx,cs
         mov     cx,offset r1
@@ -149,11 +169,6 @@ control:
         mov     si,offset t_sent
         call    puts
         call    putnl
-        mov     cx,36
-        call    busy
-        mov     al,1            ; the victim ends
-        mov     bl,CMOSFLG
-        call    cmosw
         mov     cx,36
         call    busy
 done:   mov     ah,3Eh
@@ -174,6 +189,28 @@ sample  proc near
         call    busy
         ret
 sample  endp
+
+; BX -> 4 hex digits:  AX (CF set:  not hex)
+parsehex proc near
+        xor     ax,ax
+        mov     cx,4
+@@:     shl     ax,4
+        mov     dl,[bx]
+        inc     bx
+        sub     dl,'0'
+        jb      short ph_bad
+        cmp     dl,9
+        jbe     short ph_ok
+        sub     dl,7
+        cmp     dl,15
+        ja      short ph_bad
+ph_ok:  or      al,dl
+        loop    @B
+        clc
+        ret
+ph_bad: stc
+        ret
+parsehex endp
 
 ; BL = CMOS register:  AL = its value / AL to it (cmosw)
 cmosr   proc near
@@ -273,6 +310,9 @@ putnl   proc near
         mov     ah,40h
         mov     bx,handle
         int     21h
+        mov     ah,68h          ; committed (the other window reads it)
+        mov     bx,handle
+        int     21h
         mov     di,offset line
         ret
 putnl   endp
@@ -319,6 +359,11 @@ puthex  endp
 utext   db      'PGMPRB V|C file',13,10,'$'
 t_handle db     'handle ',0
 t_order db      'order ',0
+t_to    db      'timeout ',0
+stopf   db      'C:\PGMSTOP.TXT',0
+vname   db      'C:\V.TXT',0
+rbuf    db      20 dup (0)
+cnt     dd      0
 t_ret   db      'ret ',0
 t_sent  db      'sent',0
 order   db      8 dup (0)

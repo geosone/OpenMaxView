@@ -146,9 +146,9 @@ DESQview test:
 | `diserr` | ERRPRB:  DISPEROR with a text, the window on the screen, ESC returns 27 and the screen behind it is the same as before |
 | `stop` | STOPPRB (victim and controller):  after STOP on the victim's handle its counter stands (2 s and 4 s later equal), after START it counts again, and POSTTASK wakes the victim's READ 07h with its own handle |
 | `pgmint` | PGMPRB (victim and controller):  two PGMINTs to the victim's handle, both routines run in the victim, the last one first (order 21), and its counter goes on |
-| `setpri` | PRIPRB:  two mailboxes with a message each, B's priority set to 15h:  GETPRI gives 0Ah and 15h, READ 07h returns B before A |
-| `eof` | EOFPRB:  EOF of a window object at row 0 gives 0, after AT row 4 (of 4) 1; of an empty open mailbox 1, after a WRITE 0 |
-| `recover` | RCVPRB:  NEW mailbox with BH=81h and SIZEOF with BH=88h work as 01h/08h and leave AL = 00h (it was FFh); a plain SIZEOF afterwards leaves AL alone |
+| `setpri` | PRIPRB:  two timers (1 s, A started first), B's priority set to 15h:  GETPRI gives 0Ah and 15h, READ 07h returns B before A (as DESQview 2.80) |
+| `eof` | EOFPRB:  EOF of a window object after AT rows 0-6 (of 4) gives 0 each, of an empty open mailbox and after a WRITE 0 (as DESQview 2.80) |
+| `recover` | RCVPRB:  NEW mailbox with BH=81h and SIZEOF with BH=88h work as 01h/08h and leave AL (FFh); a handle that is none gives AL=83h; a plain SIZEOF leaves AL alone (as DESQview 2.80) |
 | `cwd` | current directory per task (CDS), MVRUN's unchanged |
 | `ems` | EMS page frame mapping per task, with 47h/48h save/restore |
 | `gfx` | VGA mode 13h task and text task:  each one's mode on switching, graphics held in the background, drawn again |

@@ -45,14 +45,18 @@ start:
         pop     ax
         mov     word ptr win,dx
         mov     word ptr win+2,ax
-        mov     dx,0
-        call    at              ; AT 0,0
+        xor     dx,dx           ; AT rows 0..6 of its 4:  EOF each
+        mov     cx,7
+rows:   push    cx
+        push    dx
+        call    at
         call    eof
         mov     al,' '
         stosb
-        mov     dx,4
-        call    at              ; AT 4,0:  past the end
-        call    eof
+        pop     dx
+        pop     cx
+        inc     dx
+        loop    rows
         call    putnl
         mov     si,offset t_mbx
         call    puts
@@ -110,7 +114,7 @@ eof     proc near
         mov     bx,1000h
         int     15h
         pop     ax
-        pop     dx
+        pop     bx
         add     al,'0'
         stosb
         ret

@@ -1870,8 +1870,31 @@ killtask endp
 ;----------------------------------------------------------------------------
 ; the task at DI just switched to (its context, DS = kernel data, its stack
 ; with the frame the scheduler pops) has PGMINTs waiting and is not in DOS:
-; each gets an IRET frame of its own under the regs (the oldest deepest, so
+; each gets a frame of its own (IRET to pgstub, which calls the routine) under the regs (the oldest deepest, so
 ; the last one runs first).  Registers but SS:SP and DS are lost.
+; entered by the IRET of the frame pgmtask made:  the routine's FAR address on
+; the stack, the interrupted code's frame under it.  The routine is called
+; (it ends with RETF, as DESQview's PGMINT routines) with all registers
+; saved.
+pgstub  proc far
+        push    bp
+        mov     bp,sp
+        pushad
+        push    ds
+        push    es
+        push    fs
+        push    gs
+        call    dword ptr ss:[bp+2]
+        pop     gs
+        pop     fs
+        pop     es
+        pop     ds
+        popad
+        pop     bp
+        add     sp,4
+        iret
+pgstub  endp
+
 pgmtask proc near
         xor     si,si           ; any for this task?
         mov     ax,di
@@ -1898,19 +1921,21 @@ pg_loop:
         pop     bx
         mov     cs:pgip,si
         mov     cs:pgcs,dx
-        mov     bp,sp           ; the 40 bytes of regs move down by 6
-        sub     sp,6
+        mov     bp,sp           ; the 40 bytes of regs move down by 10
+        sub     sp,10
         xor     si,si
 pg_cp:  mov     dx,ss:[bp+si]
-        mov     ss:[bp+si-6],dx
+        mov     ss:[bp+si-10],dx
         add     si,2
         cmp     si,40
         jb      pg_cp
-        mov     dx,cs:pgip      ; the frame of the routine, the flags those
-        mov     ss:[bp+34],dx   ; of the interrupted code
-        mov     dx,cs:pgcs
+        mov     word ptr ss:[bp+30],offset pgstub ; the frame of the stub,
+        mov     ss:[bp+32],cs   ; the flags those of the interrupted code,
+        mov     dx,ss:[bp+44]   ; the routine's address under it
+        mov     ss:[bp+34],dx
+        mov     dx,cs:pgip
         mov     ss:[bp+36],dx
-        mov     dx,ss:[bp+44]
+        mov     dx,cs:pgcs
         mov     ss:[bp+38],dx
 pg_next:
         add     bx,2

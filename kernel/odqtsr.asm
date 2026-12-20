@@ -481,6 +481,26 @@ message_not_recover_clear:
         call    message_recover_flag
         mov     byte ptr cs:err_flag[si],1
         pop     si
+        or      bl,bl                 ; a handle on the stack that is none
+        jnz     short message_not_recover ; of ours:  AL = 83h (DESQview 2.80,
+        cmp     bh,2                  ; measured)
+        jb      short message_not_recover
+        push    ax
+        push    bp
+        mov     bp,sp
+        mov     ax,word ptr ss:[bp+14]
+        cmp     word ptr ss:[bp+12],0
+        jne     short message_recover_bad
+        call    message_handle_known
+        jnc     short message_recover_ok
+message_recover_bad:
+        push    si
+        call    message_recover_flag
+        mov     byte ptr cs:err_flag[si],83h
+        pop     si
+message_recover_ok:
+        pop     bp
+        pop     ax
 message_not_recover:
         cmp     bl,3                  ; the current task's mailbox
         jne     short message_dispatch_not3
@@ -920,6 +940,7 @@ pw_noframe:
         jne     short pw_h_not_center
         mov     ax,word ptr [bp+PW_PCOLS]
         sub     ax,word ptr [bp+PW_FW]
+        inc     ax                    ; (rounded up, as DESQview 2.80)
         sar     ax,1
         add     ax,word ptr [bp+PW_PCOL]
         jmp     short pw_h_set
@@ -952,6 +973,7 @@ pw_h_pos:
         jne     short pw_v_not_center
         mov     ax,word ptr [bp+PW_PROWS]
         sub     ax,word ptr [bp+PW_FH]
+        inc     ax                    ; (rounded up, as DESQview 2.80)
         sar     ax,1
         add     ax,word ptr [bp+PW_PROW]
         jmp     short pw_v_set
@@ -1021,7 +1043,7 @@ DE_TSEG equ     -26
 DE_DRAWF equ     -28
 DE_BASE equ     -30                   ; the screen's segment
 DE_SIZE equ     30
-DE_ATTR equ     4Fh
+DE_ATTR equ     4Bh
 int15_disperor:
         push    ax
         push    cx
@@ -1074,39 +1096,42 @@ de_rows_ok:
         pop     cx                    ; CH, CL
         mov     ax,word ptr [bp+DE_COLS]
         xor     bx,bx
-        mov     bl,ch                 ; the width
-        or      bx,bx
-        jnz     short de_w_given
+        mov     bl,ch                 ; the width inside (DESQview 2.80,
+        or      bx,bx                 ; measured:  CH, else the text's, the
+        jnz     short de_w_given      ; frame round it)
         mov     bx,word ptr [bp+DE_CNT]
-        add     bx,4
-        cmp     bx,60
-        jbe     short de_w_given
-        mov     bx,60
 de_w_given:
-        cmp     bx,12
+        add     bx,2
+        cmp     bx,3
         jae     short de_w_min
-        mov     bx,12
+        mov     bx,3
 de_w_min:
         cmp     bx,ax
         jbe     short de_w_max
         mov     bx,ax
 de_w_max:
         mov     word ptr [bp+DE_W],bx
-        sub     bx,4
+        sub     bx,2
         mov     word ptr [bp+DE_TW],bx
         mov     byte ptr [bp+DE_DRAWF],0
-        push    dx
-        push    cx
-        call    de_text_run           ; the lines of the text
-        pop     cx
+        push    dx                    ; the lines:  the characters in
+        mov     ax,word ptr [bp+DE_CNT] ; rows of the width inside
+        add     ax,word ptr [bp+DE_TW]
+        dec     ax
+        xor     dx,dx
+        div     word ptr [bp+DE_TW]
         pop     dx
+        or      ax,ax
+        jnz     short de_l_ok
+        inc     ax
+de_l_ok:
         xor     bx,bx
-        mov     bl,cl                 ; the height
+        mov     bl,cl                 ; the height inside
         or      bx,bx
         jnz     short de_h_given
         mov     bx,ax
-        add     bx,2
 de_h_given:
+        add     bx,2
         cmp     bx,3
         jae     short de_h_min
         mov     bx,3
@@ -1116,13 +1141,8 @@ de_h_min:
         mov     bx,dx
 de_h_max:
         mov     word ptr [bp+DE_H],bx
-        sub     dx,bx
-        shr     dx,1
-        mov     word ptr [bp+DE_TOP],dx
-        mov     ax,word ptr [bp+DE_COLS]
-        sub     ax,word ptr [bp+DE_W]
-        shr     ax,1
-        mov     word ptr [bp+DE_LEFT],ax
+        mov     word ptr [bp+DE_TOP],0 ; at the window's top left, as DESQview's
+        mov     word ptr [bp+DE_LEFT],0
         mov     ax,word ptr [bp+DE_W]  ; DOS block for the screen behind
         mul     word ptr [bp+DE_H]
         cmp     ax,2000               ; (scrseg:  4000 bytes)
@@ -1186,7 +1206,12 @@ de_text_run:
         jz      short det_end
 det_next:
         lodsb
-        cmp     al,13
+        cmp     al,13                 ; CR:  the column 0 of the row
+        jne     short det_not_cr
+        xor     dl,dl
+        jmp     short det_skip
+det_not_cr:
+        cmp     al,10                 ; LF:  the next row
         je      short det_nl
         cmp     al,' '
         jb      short det_skip
@@ -1212,7 +1237,7 @@ det_put:
         xor     bh,bh
         add     ax,bx
         add     ax,word ptr ss:[bp+DE_LEFT]
-        add     ax,2
+        add     ax,1
         shl     ax,1
         add     ax,word ptr ss:[bp+DE_PAGE]
         mov     di,ax
@@ -8453,10 +8478,10 @@ int15_handled:
         xor     al,al
         xchg    al,byte ptr cs:err_flag[si]
         pop     si
-        or      al,al
+        cmp     al,83h
         pop     ax
-        jz      short int15_handled_leave
-        xor     al,al
+        jne     short int15_handled_leave
+        mov     al,83h                ; (else AL as the caller left it)
 int15_handled_leave:
         call    api_leave
         cmp     byte ptr cs:message_bl,0 ; (BL as the caller passed it)
@@ -9760,33 +9785,16 @@ objectq_read_replace:
         pop     bp
         jmp     int15_handled
 
-; EOF (AH=12h, BH=10h, BL=00h), the handle of a window object or a mailbox
-; on the stack:  replaced by 1 when the logical cursor of the window is past
-; its last row (AT puts it there), by 1 when the mailbox has no record,
-; else by 0 (other handles, the task's own window:  0).
+; EOF (AH=12h, BH=10h, BL=00h), the handle on the stack replaced by 0.
+; DESQview 2.80 (measured, dvcompare.sh eof) gave 0 for a window object with
+; its cursor in or past its last row and for a mailbox empty or not.
 int15_message_eof:
         push    bp
         mov     bp,sp
         push    ax
         push    dx
         push    si
-        xor     dx,dx                 ; (the result)
-        cmp     word ptr ss:[bp+10],0
-        jne     short eof_store
-        mov     ax,word ptr ss:[bp+12]
-        call    mailbox_validate
-        jc      short eof_window
-        cmp     word ptr cs:mailbox_count[si],0
-        jne     short eof_store
-        inc     dx
-        jmp     short eof_store
-eof_window:
-        call    wobj_validate
-        jc      short eof_store
-        mov     ax,word ptr cs:wobj_cursor[si]
-        cmp     al,byte ptr cs:wobj_size[si+1]
-        jb      short eof_store
-        inc     dx
+        xor     dx,dx                 ; 0 whatever the object
 eof_store:
         mov     word ptr ss:[bp+10],dx
         mov     word ptr ss:[bp+12],0
@@ -10704,6 +10712,50 @@ subtask_free:
         mov     bx,ax
         mov     ax,0DEF1h
         int     15h
+        pop     bx
+        pop     ax
+        ret
+
+; CF clear:  AX is the handle of an object of ours (any class), SI and AX kept.
+message_handle_known:
+        push    ax
+        push    bx
+        push    cx
+        push    si
+        mov     word ptr cs:mk_handle,ax
+        cmp     ax,word ptr cs:task_handle_segment
+        je      short mk_yes
+        call    task_validate
+        jnc     short mk_yes
+        mov     ax,word ptr cs:mk_handle
+        call    timer_validate
+        jnc     short mk_yes
+        mov     ax,word ptr cs:mk_handle
+        call    mailbox_validate
+        jnc     short mk_yes
+        mov     ax,word ptr cs:mk_handle
+        call    pointer_validate
+        jnc     short mk_yes
+        mov     ax,word ptr cs:mk_handle
+        call    panel_validate
+        jnc     short mk_yes
+        mov     ax,word ptr cs:mk_handle
+        call    wobj_validate
+        jnc     short mk_yes
+        mov     ax,word ptr cs:mk_handle
+        call    kobj_validate
+        jnc     short mk_yes
+        mov     ax,word ptr cs:mk_handle
+        call    keyboard_validate
+        jnc     short mk_yes
+        mov     ax,word ptr cs:mk_handle
+        call    own_window
+        je      short mk_yes
+        stc
+        jmp     short mk_out
+mk_yes: clc
+mk_out: pop     si
+        pop     cx
         pop     bx
         pop     ax
         ret
@@ -12997,6 +13049,7 @@ mailbox_name_length dw MAILBOX_SLOT_COUNT dup(0)
 mailbox_count  dw MAILBOX_SLOT_COUNT dup(0)
 mailbox_noted  dw MAILBOX_SLOT_COUNT dup(0) ; of them, given by the OBJECTQ
 mailbox_pri    dw MAILBOX_SLOT_COUNT dup(0) ; SETPRI:  the priority - 0Ah
+mk_handle      dw 0
 err_used       db 0                         ; 1:  a BH=80h-96h call was made
 err_flag       db 34 dup(0)                 ;   per task:  this call is one
 objq_best      dw 0                         ; the OBJECTQ's best ready priority

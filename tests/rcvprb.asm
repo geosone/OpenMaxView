@@ -42,6 +42,10 @@ start:
         mov     word ptr win,dx
         mov     word ptr win+2,bx
         call    putal
+        mov     al,' '
+        stosb
+        mov     ax,bx
+        call    putptr
         mov     si,offset t_size
         call    puts
         push    word ptr win+2
@@ -51,6 +55,19 @@ start:
         int     15h
         pop     dx
         pop     bx
+        push    dx
+        call    putal
+        mov     al,' '
+        stosb
+        pop     ax
+        call    puthex
+        mov     si,offset t_bad
+        call    puts
+        push    1234h           ; a handle that is none, SIZEOF 88h
+        push    0
+        mov     ax,12FFh
+        mov     bx,8800h
+        int     15h
         call    putal
         mov     si,offset t_plain
         call    puts
@@ -183,6 +200,7 @@ utext   db      'ERRPRB2 file',13,10,'$'
 t_new   db      'new AL=',0
 t_size  db      ' size AL=',0
 t_plain db      ' plain AL=',0
+t_bad   db      ' bad handle AL=',0
 handle  dw      0
 win     dd      0
 fname   db      80 dup (0)

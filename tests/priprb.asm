@@ -40,10 +40,6 @@ start:
         call    newmbx
         mov     word ptr hB,dx
         mov     word ptr hB+2,ax
-        mov     bx,offset hA
-        call    wr
-        mov     bx,offset hB
-        call    wr
         push    0               ; SETPRI B 15h
         push    15h
         push    word ptr hB+2
@@ -60,6 +56,10 @@ start:
         mov     bx,offset hB
         call    getpri
         call    putnl
+        mov     bx,offset hA    ; both 1 s, A started first
+        call    wr
+        mov     bx,offset hB
+        call    wr
         mov     si,offset t_r1
         call    rdq
         mov     si,offset t_r2
@@ -70,23 +70,14 @@ start:
         mov     ax,4C00h
         int     21h
 
-; NEW mailbox, "SI SSSS:OOOO"
+; NEW timer, "SI SSSS:OOOO"
 newmbx  proc near
         call    puts
         mov     ax,1200h
-        mov     bx,0109h
+        mov     bx,010Bh
         int     15h
         pop     dx
         pop     ax
-        mov     tmpa,ax
-        mov     tmpd,dx
-        push    ax              ; OPEN
-        push    dx
-        mov     bx,0C00h
-        mov     ax,1200h
-        int     15h
-        mov     ax,tmpa
-        mov     dx,tmpd
         push    dx
         push    ax
         call    putptr
@@ -96,19 +87,30 @@ newmbx  proc near
         ret
 newmbx  endp
 
-; WRITE "m" to the mailbox at BX (handle dword)
+; ADDTO 1 s to the timer at BX (handle dword)
 wr      proc near
-        push    ds
-        push    offset mmsg
         push    0
-        push    1
+        push    100
         push    word ptr [bx+2]
         push    word ptr [bx]
         mov     ax,1200h
-        mov     bx,0500h
+        mov     bx,0A00h
         int     15h
         ret
 wr      endp
+
+; SIZEOF of the mailbox at BX:  decimal
+getsize  proc near
+        push    word ptr [bx+2]
+        push    word ptr [bx]
+        mov     ax,1200h
+        mov     bx,0800h
+        int     15h
+        pop     ax
+        pop     dx
+        call    putdec
+        ret
+getsize  endp
 
 ; GETPRI of the mailbox at BX:  8 hex digits
 getpri  proc near
@@ -265,6 +267,9 @@ t_pri   db      'pri A ',0
 t_b2    db      ' B ',0
 t_r1    db      'r1',0
 t_r2    db      'r2',0
+t_r3    db      'r3',0
+t_cnt   db      'cnt A ',0
+tmr     dd      0
 mmsg    db      'm'
 handle  dw      0
 savsp   dw      0

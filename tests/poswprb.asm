@@ -166,8 +166,11 @@ found:  push    cs
         pop     ax
         call    putdec
         call    putnl
+        mov     cx,5 * 18       ; stays on the screen (DESQview's windows:
+        call    wait_ticks      ; not in the program's own screen)
         ret
 report endp
+
 
 ; CX ticks, with PAUSE
 wait_ticks proc near

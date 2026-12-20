@@ -22,6 +22,16 @@ start:
         cmp     al,13
         jne     @B
         mov     byte ptr [di],0
+        mov     si,offset fname ; "file [S|X]":  S a short text, X 30 x 6
+@@:     lodsb
+        or      al,al
+        jz      short nomode
+        cmp     al,' '
+        jne     @B
+        mov     byte ptr [si-1],0
+        mov     al,[si]
+        mov     mode,al
+nomode:
         push    0B800h
         pop     es
         xor     di,di
@@ -29,10 +39,27 @@ start:
         mov     before,ax
         push    cs
         pop     es
+        mov     ax,1200h        ; DX = the task's window handle
+        mov     bx,0001h
+        int     15h
+        pop     dx
+        pop     ax
+        mov     dx,ax
+        push    cs
+        pop     es
         mov     di,offset msg
         mov     bx,msglen
-        or      bx,8000h
-        mov     cx,0
+        xor     cx,cx
+        cmp     mode,'S'
+        jne     short @F
+        mov     di,offset msgs
+        mov     bx,msgslen
+@@:     cmp     mode,'X'
+        jne     short @F
+        mov     di,offset msgx
+        mov     bx,msgxlen
+        mov     cx,1E06h
+@@:     or      bx,8000h
         mov     ax,101Fh
         int     15h
         mov     status,bx
@@ -80,6 +107,11 @@ sum     proc near
         ret
 sum     endp
 
+msgs    db      'Short'
+msgslen equ     $ - msgs
+msgx    db      'Explicit: 30 columns and 6 rows asked for in CH and CL'
+msgxlen equ     $ - msgx
+mode    db      0
 msg     db      'Boing: the error text of the probe, long enough for a few words',13
         db      'and a second line'
 msglen  equ     $ - msg

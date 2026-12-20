@@ -1096,7 +1096,7 @@ setpri)
     echo "  P: $p"
     a=$(echo "$p" | sed -n 's/.*A \([0-9A-F]*:[0-9A-F]*\)|.*/\1/p'); b=$(echo "$p" | sed -n 's/.*|B \([0-9A-F]*:[0-9A-F]*\)|.*/\1/p')
     check "GETPRI:  A 0Ah (the default), B 15h" "echo '$p' | grep -q 'pri A 0000000A B 00000015'"
-    check "READ 07h:  B (15h) first, then A" "echo '$p' | grep -q 'r1 4 $b|r2 4 $a|' || echo '$p' | grep -q 'r1 4 $b.*r2 4 $a'"
+    check "READ 07h:  B (15h) first, then A" "echo '$p' | grep -q 'r1 4 $b|r2 4 $a|'"
     ;;
 eof)
     echo "== eof:  EOF (INT 15h AH=12h BH=10h) of a window object and a mailbox"
@@ -1104,8 +1104,8 @@ eof)
     CMD="C:\\E.BAT" run eof 20 "" "$OUT/E.BAT $ROOT/build/MAXVTSR.COM $ROOT/build/EOFPRB.COM"
     e=$(file eof E.TXT | tr '\n' '|')
     echo "  E: $e"
-    check "window:  not at the end at row 0, at the end at row 4" "echo '$e' | grep -q '^win 0 1|'"
-    check "mailbox:  empty at the end, not after a WRITE" "echo '$e' | grep -q 'mbx 1 0|'"
+    check "window:  0 in every row (DESQview 2.80)" "echo '$e' | grep -q '^win 0 0 0 0 0 0 0 |'"
+    check "mailbox:  0, empty or not (DESQview 2.80)" "echo '$e' | grep -q 'mbx 0 0|'"
     ;;
 recover)
     echo "== recover:  messages with error recovery (INT 15h AH=12h BH=80h-96h)"
@@ -1113,14 +1113,14 @@ recover)
     CMD="C:\\R.BAT" run recover 20 "" "$OUT/R.BAT $ROOT/build/MAXVTSR.COM $ROOT/build/RCVPRB.COM"
     r=$(file recover R.TXT | tr '\n' '|')
     echo "  R: $r"
-    check "81h and 88h:  as 01h and 08h, AL = 00h; 08h leaves AL alone" "echo '$r' | grep -q '^new AL=00 size AL=00 plain AL=FF|'"
+    check "81h and 88h:  as 01h and 08h, AL as it was (DESQview 2.80), 83h for a handle that is none" "echo '$r' | grep -q '^new AL=FF [0-9A-F:]* size AL=FF 0000 bad handle AL=83 plain AL=FF|'"
     ;;
 diserr)
     echo "== diserr:  DISPEROR (INT 15h AX=101Fh), the pop-up error window, closed with ESC"
     printf 'C:\\MAXVTSR.COM\r\nC:\\ERRPRB.COM C:\\E.TXT\r\n' > "$OUT/D.BAT"
     CMD="C:\\D.BAT" END="sleep:4" run diserr 40 "" \
         "$OUT/D.BAT $ROOT/build/MAXVTSR.COM $ROOT/build/ERRPRB.COM" \
-        "wait:Boing:30 sleep:1 key:esc"
+        "wait:second_line:30 sleep:1 text:de1 key:esc"
     e=$(file diserr E.TXT)
     echo "$e" | sed 's/^/  /'
     check "ESC closes it (status 27)" "echo '$e' | grep -q 'status 27'"
@@ -1253,11 +1253,12 @@ crtc)
 poswin)
     echo "== poswin:  POSWIN (INT 15h AX=1023h) centres a window object in the screen"
     printf 'C:\\MAXVTSR.COM\r\nC:\\MVRUN /F1 25 C:\\POSWPRB.COM C:\\P1.TXT\r\n' > "$OUT/PW.BAT"
-    CMD="C:\\PW.BAT" END="wait:MVRUN:_done:120 sleep:3" run poswin 25 "" "$OUT/PW.BAT $ROOT/build/MAXVTSR.COM $ROOT/build/POSWPRB.COM"
+    CMD="C:\\PW.BAT" END="wait:MVRUN:_done:120 sleep:3" run poswin 25 "" "$OUT/PW.BAT $ROOT/build/MAXVTSR.COM $ROOT/build/POSWPRB.COM" \
+        "wait:hello:60 sleep:1 text:pw0 sleep:5 text:pw1 sleep:5 text:pw2"
     p1=$(file poswin P1.TXT | tr '\n' '|')
     echo "  P1: $p1"
     check "MVRUN ended" "grep -q 'MVRUN: done' '$OUT/poswin/end.txt'"
-    check "centred:  the frame's corner at row 9, column 33" "echo '$p1' | grep -q 'poswin at 9,33|'"
+    check "centred:  the frame's corner at row 10, column 33 (rows rounded up, as DESQview 2.80)" "echo '$p1' | grep -q 'poswin at 10,33|'"
     check "top left, 2 columns and 1 row more:  row 1, column 2" "echo '$p1' | grep -q 'poswin at 1,2|'"
     ;;
 wobj)
