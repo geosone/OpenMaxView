@@ -1380,9 +1380,44 @@ dd_go:
         mov     ax,si
         mov     ah,DE_ATTR
         stosw
+        or      bx,bx                 ; the top row carries the window's
+        jnz     short dd_notitle      ; name, blanks as the frame (DV 2.80)
+        mov     ax,word ptr cs:task_handle_segment
+        sub     ax,word ptr cs:task_objects_base
+        shr     ax,1
+        cmp     ax,TASK_OBJECT_COUNT
+        jae     short dd_notitle
+        mov     si,TITLE_MAX
+        mul     si
+        add     ax,offset task_titles
+        mov     si,ax
+        mov     cx,word ptr [bp+DE_W]
+        sub     cx,2
+        jbe     short dd_notitle
+        sub     di,cx
+        sub     di,cx
+        sub     di,2                  ; (the first column after the corner)
+        cmp     cx,TITLE_MAX
+        jbe     short dd_title
+        mov     cx,TITLE_MAX
+dd_title:
+        mov     al,cs:[si]
+        inc     si
+        or      al,al
+        jz      short dd_notitle
+        cmp     al,' '
+        jne     short dd_tchar
+        mov     al,0CDh
+dd_tchar:
+        mov     ah,DE_ATTR
+        stosw
+        loop    dd_title
+dd_notitle:
         inc     bx
         cmp     bx,word ptr [bp+DE_H]
-        jb      short dd_row
+        jae     short dd_rows_done
+        jmp     dd_row
+dd_rows_done:
         mov     byte ptr [bp+DE_DRAWF],1
         call    de_text_run
         pop     es
