@@ -48,11 +48,11 @@ releases are useful only for version-qualified scheduler, communications and
 
 | Message | Current state | Remaining work |
 |---|---|---|
-| `HANDLE` | Explicit task/timer/mailbox handles | Task-default mailbox, keyboard and OBJECTQ selectors |
-| `NEW`/`FREE` | Bounded timer and mailbox pools | Window, keyboard, pointer, panel and OBJECTQ classes |
+| `HANDLE` | Task, timer, mailbox, keyboard, pointer, window and OBJECTQ handles, the task-default selectors BL=01h/03h/05h/07h (tests `objs`, `objq`, `kbd`, `ipc`, `wobj`) | The BL=02h/04h/0Ch/0Dh forms for every class |
+| `NEW`/`FREE` | Timer, mailbox, pointer, window (E6h streams) and panel objects (tests `objs`, `pointer`, `wobj`, `panel`) | Keyboard and OBJECTQ classes made by NEW; pool sizes smaller than DESQview's |
 | `ADDR` / window `CONNECT` | Mailbox `ADDR` implemented | Multi-task sender identity and attached-window behavior |
-| `READ` | Ready mailbox records | Scheduler-backed empty waits and other object classes |
-| `WRITE` | Absolute timers and status-zero mailbox records | Window streams and other writable object classes |
+| `READ` | Mailbox (waits with PAUSE), timer, keyboard, pointer, OBJECTQ, window and panel (tests `ipc`, `kbd`, `pointer`, `objq`, `panel`) | Only the documented forms are tested, no DESQview 2.80 measurement of every error case |
+| `WRITE` | Absolute timers, mailbox records, window streams, pointer positions (tests `ipc`, `wobj`, `wstream`, `pointer`) | Keyboard writes, the other stream modes |
 | `SETPRI`/`GETPRI` | Timer, mailbox and pointer handles with BL=00h (`setpri` test:  the later one with the higher priority is read first) | Window handles (task CPU priority), the BL=01h-05h forms, keyboard priority (the keyboard stays last, a POSTTASK first); only a signed word is kept |
 | `SIZEOF`/`LEN` | Timer and mailbox subset | Window, keyboard, pointer, panel and OBJECTQ meanings |
 | `ADDTO` | Timers and by-value mailbox records | Window data/attribute writes and other object classes |
@@ -66,10 +66,10 @@ releases are useful only for version-qualified scheduler, communications and
 | `READN` | Missing | Bounded window/object reads |
 | `READINTO` | Ready mailbox records | True blocking/wakeup behavior when empty |
 | `REDRAW` | Missing | Damage tracking and repaint ordering |
-| `LOCK`/`SETESC` | Missing | Ownership, contention and callback rules |
+| `LOCK`/`SETESC` | `LOCK` of a mailbox (BL=00h, waits with PAUSE, released by CLOSE) | `SETESC` (user streams, keyboard filter callbacks); no dedicated LOCK test yet |
 | `SETFLAGS`/`GETFLAGS` | Mailbox bits 0-2 | DV/X stream, EMS and non-owned modes; keyboard/pointer flags |
 | error-recovery messages `80h`-`96h` | As `00h`-`16h` (`recover` test:  `81h`, `88h`), AL = 00h at the return, per task | The error codes 01h-04h (no object check reports them, a bad handle is ignored as before) and DESQview's BH at the return (it is 00h-16h) |
-| panel `DIR`/`APPLY` | Missing | Panel files, fields, returned window/keyboard handles |
+| panel `DIR`/`APPLY` | Implemented as the panel `ADDR` (directory) and `READ` (apply) of the `panel` test, measured against DESQview 2.80 | Fields beyond the library the test uses |
 
 ## DESQview-specific services
 

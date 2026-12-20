@@ -4,6 +4,15 @@ This page distinguishes commitments from ideas. The active goal is the local
 DESQview 2.8 reimplementation. Remote access is recorded for architectural
 foresight only.
 
+## Where it stands (2026-12)
+
+The multitasking core (Open 386MAX QPI contexts, timer-driven switching,
+per-task DOS state, keyboard and text video), the DESQview window, object and
+panel API and the 386MAX-style interface are implemented and covered by the
+~90 cases of `tests/qemu/mvtest.sh` (see [Testing](TESTING.md) and the
+[conformance matrix](CONFORMANCE.md) for what is still missing).  The
+milestone list below is the original plan, kept for the record.
+
 ## 0.x construction milestones
 
 Milestone 0.8 supplies a tested foreground launcher, compatibility TSR,
