@@ -14,7 +14,7 @@ as an interrupt-driven node that echoes every byte):
   foreground switched during the transfer lose no byte, at 100 bytes a
   second and at 960 (9600 baud, an IRQ per byte, no FIFO), 30000 bytes each
   (mvtest `nodes`); DESQview 2.80 gives the same result (local script
-  `build/dvdbg/dser.sh`).
+  `dser.sh (a local helper script, not in the repository)`).
 * **Two tasks on the same port.** DESQview 2.80 does not refuse it: the
   window that hooked the IRQ last gets it, even while the other one is in
   front (measured: after the second window started, the first received

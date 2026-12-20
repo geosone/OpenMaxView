@@ -4,7 +4,7 @@
 
 The goal is a complete replacement of DESQview 2.80, not only what a BBS
 needs. This list follows DESQview 2.80's own menus (measured on Open 386MAX
-with the local scripts `build/dvdbg/dmenu.sh`) and states what Open MaxView
+with the local scripts `dmenu.sh (a local helper script, not in the repository)`) and states what Open MaxView
 does today. "As DV" means compared with DESQview 2.80 in a test.
 
 ### Main menu (DESQview key, Alt)
