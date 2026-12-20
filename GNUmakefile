@@ -143,6 +143,12 @@ $(BUILD)/eofprb.obj: tests/eofprb.asm | $(BUILD)
 $(BUILD)/EOFPRB.COM: $(BUILD)/eofprb.obj
 	cd $(BUILD) && $(JWLINK) format dos com name EOFPRB.COM option quiet option map=EOFPRB.MAP file eofprb.obj
 
+$(BUILD)/rdnprb.obj: tests/rdnprb.asm | $(BUILD)
+	$(JWASM) -Zm -c -q -W1 -Fo$@ $<
+
+$(BUILD)/RDNPRB.COM: $(BUILD)/rdnprb.obj
+	cd $(BUILD) && $(JWLINK) format dos com name RDNPRB.COM option quiet option map=RDNPRB.MAP file rdnprb.obj
+
 $(BUILD)/rcvprb.obj: tests/rcvprb.asm | $(BUILD)
 	$(JWASM) -Zm -c -q -W1 -Fo$@ $<
 

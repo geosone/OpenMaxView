@@ -33,13 +33,13 @@ MVOUT=$ROOT/build/test-qemu
 DVIMG=${DVIMG:-$HOME/mars/scratch-386max/dvbbs.img}
 TICK=$MAXROOT/build/TESTS/TICK.EXE
 export MTOOLS_SKIP_CHECK=1
-CASES=${*:-two dvapi cwd ems gfx rtc eof recover setpri pgmint poswin diserr}
+CASES=${*:-two dvapi cwd ems gfx rtc eof readn recover setpri pgmint poswin diserr}
 
 [ -s "$DVIMG" ] || { echo "no DESQview image $DVIMG (DVIMG=)"; exit 2; }
 [ -s "$TICK" ] || { echo "no $TICK (make -C $MAXROOT TESTS)"; exit 2; }
 make -s -C "$ROOT" build/DVTASK.COM build/CWDPROBE.COM build/EMSPROBE.COM \
     build/GFXPROBE.COM build/KEYPROBE.COM build/RTCPRB.COM build/MAXVTSR.COM \
-    build/EOFPRB.COM build/RCVPRB.COM build/PRIPRB.COM build/PGMPRB.COM build/POSWPRB.COM build/ERRPRB.COM || exit 2
+    build/EOFPRB.COM build/RCVPRB.COM build/RDNPRB.COM build/PRIPRB.COM build/PGMPRB.COM build/POSWPRB.COM build/ERRPRB.COM || exit 2
 mkdir -p "$OUT"
 B=$ROOT/build
 
@@ -89,6 +89,8 @@ rtc)
     dvrun rtc "$READY $(open d,1 _1__DOS) type:C:\\RTCPRB_C:\\R.TXT_40 wait:rtcprb_ready:30 sleep:2 $(open d,1 _2__DOS) type:C:\\TICK_C:\\T.TXT sleep:50 text:run" "$B/RTCPRB.COM $TICK" & ;;
 eof)
     dvrun eof "$READY $(open d,1 _1__DOS) type:C:\\EOFPRB_C:\\E.TXT sleep:8 text:run" "$B/EOFPRB.COM" & ;;
+readn)
+    dvrun readn "$READY $(open d,1 _1__DOS) type:C:\\RDNPRB_C:\\N.TXT sleep:8 text:run" "$B/RDNPRB.COM" & ;;
 recover)
     dvrun recover "$READY $(open d,1 _1__DOS) type:C:\\RCVPRB_C:\\R.TXT sleep:8 text:run" "$B/RCVPRB.COM" & ;;
 setpri)
@@ -160,6 +162,8 @@ rtc)
     row "rtc:  IRQ8s after 10 s / 40 s (bg)" "$(dvfile rtc R.TXT | rt)" "$(mvfile rtc R.TXT | rt)" ;;
 eof)
     row "eof:  window 0/past end, mailbox empty/full" "$(dvfile eof E.TXT | tr '\n' ' ')" "$(mvfile eof E.TXT | tr '\n' ' ')" ;;
+readn)
+    row "readn:  length/address words, redraw AL" "$(dvfile readn N.TXT | tr '\n' ' ')" "$(mvfile readn N.TXT | tr '\n' ' ')" ;;
 recover)
     row "recover:  AL after 81h, 88h, 08h" "$(dvfile recover R.TXT | tr '\n' ' ')" "$(mvfile recover R.TXT | tr '\n' ' ')" ;;
 setpri)

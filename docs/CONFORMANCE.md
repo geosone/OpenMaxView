@@ -63,9 +63,9 @@ releases are useful only for version-qualified scheduler, communications and
 | `EOF` | Window objects (`eof` test:  the cursor past the last row, set by AT, gives 1) and mailboxes (no record gives 1), BL=00h | The task's own window, the BL=01h-03h and 0Ch/0Dh forms; DESQview's meaning for mailboxes is unknown (RBIL: ???), 1 for empty is a guess |
 | `AT` | Foreground window implemented | Private-window cursors, alternate stream modes and non-foreground selectors |
 | `SETNAME`/`GETNAME` | Bounded explicit-handle implementation | Task-default selectors and names over 32 bytes |
-| `READN` | Implemented (docs/API.md), no test and no DESQview measurement yet | Everything not measured |
+| `READN` | The task's own window, BL=01h (`readn` test, `dvcompare.sh readn`):  length = count, the address of the characters, the cursor stays; DESQview 2.80 gives the same for 5 | MaxView clamps the length to 80 (DESQview returned 200 for 200); a window object's handle; the characters themselves (both read blanks in the probe) |
 | `READINTO` | Ready mailbox records | True blocking/wakeup behavior when empty |
-| `REDRAW` | Implemented (docs/API.md), no test and no DESQview measurement yet | Damage tracking and repaint ordering |
+| `REDRAW` | The own window, BL=01h (`readn` test):  AL 00, as DESQview 2.80 | Damage tracking and repaint ordering |
 | `LOCK`/`SETESC` | `LOCK` of a mailbox (BL=00h, waits with PAUSE, released by CLOSE) | `SETESC` (user streams, keyboard filter callbacks); no dedicated LOCK test yet |
 | `SETFLAGS`/`GETFLAGS` | Mailbox bits 0-2 | DV/X stream, EMS and non-owned modes; keyboard/pointer flags |
 | error-recovery messages `80h`-`96h` | As `00h`-`16h` (`recover` test:  `81h`, `88h`), AL = 00h at the return, per task | The error codes 01h-04h (no object check reports them, a bad handle is ignored as before) and DESQview's BH at the return (it is 00h-16h) |

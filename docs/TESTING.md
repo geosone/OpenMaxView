@@ -147,6 +147,7 @@ DESQview test:
 | `stop` | STOPPRB (victim and controller):  after STOP on the victim's handle its counter stands (2 s and 4 s later equal), after START it counts again, and POSTTASK wakes the victim's READ 07h with its own handle |
 | `pgmint` | PGMPRB (victim and controller):  two PGMINTs to the victim's handle, both routines run in the victim, the last one first (order 21), and its counter goes on |
 | `setpri` | PRIPRB:  two timers (1 s, A started first), B's priority set to 15h:  GETPRI gives 0Ah and 15h, READ 07h returns B before A (as DESQview 2.80) |
+| `readn` | RDNPRB:  its own window gets "HelloWorld123", the cursor back to 0,0; READN of 5, 5 and 200 (length, address, the characters there in hex) and REDRAW (AL):  length 5 / 80 (DESQview: 200), AL 00 (`dvcompare.sh readn`) |
 | `eof` | EOFPRB:  EOF of a window object after AT rows 0-6 (of 4) gives 0 each, of an empty open mailbox and after a WRITE 0 (as DESQview 2.80) |
 | `recover` | RCVPRB:  NEW mailbox with BH=81h and SIZEOF with BH=88h work as 01h/08h and leave AL (FFh); a handle that is none gives AL=83h; a plain SIZEOF leaves AL alone (as DESQview 2.80) |
 | `cwd` | current directory per task (CDS), MVRUN's unchanged |
