@@ -148,6 +148,7 @@ DESQview test:
 | `pgmint` | PGMPRB (victim and controller):  two PGMINTs to the victim's handle, both routines run in the victim, the last one first (order 21), and its counter goes on |
 | `setpri` | PRIPRB:  two mailboxes with a message each, B's priority set to 15h:  GETPRI gives 0Ah and 15h, READ 07h returns B before A |
 | `eof` | EOFPRB:  EOF of a window object at row 0 gives 0, after AT row 4 (of 4) 1; of an empty open mailbox 1, after a WRITE 0 |
+| `recover` | RCVPRB:  NEW mailbox with BH=81h and SIZEOF with BH=88h work as 01h/08h and leave AL = 00h (it was FFh); a plain SIZEOF afterwards leaves AL alone |
 | `cwd` | current directory per task (CDS), MVRUN's unchanged |
 | `ems` | EMS page frame mapping per task, with 47h/48h save/restore |
 | `gfx` | VGA mode 13h task and text task:  each one's mode on switching, graphics held in the background, drawn again |

@@ -464,6 +464,24 @@ int15_message_dispatch:
         jne     short message_dispatch_crit ; DESQview's (its waits:
         call    api_enter             ; api_pause), on a stack of its own
 message_dispatch_crit:
+        cmp     byte ptr cs:err_used,0 ; (a call of the task before with
+        je      short message_not_recover_clear ; error recovery:  over)
+        push    si
+        call    message_recover_flag
+        mov     byte ptr cs:err_flag[si],0
+        pop     si
+message_not_recover_clear:
+        cmp     bh,80h                ; BH=80h-96h:  message 00h-16h, the
+        jb      short message_not_recover ; error code in AL (DESQview
+        cmp     bh,96h                ; 2.50+, no "Programming Error"
+        ja      short message_not_recover ; window)
+        sub     bh,80h
+        mov     byte ptr cs:err_used,1
+        push    si
+        call    message_recover_flag
+        mov     byte ptr cs:err_flag[si],1
+        pop     si
+message_not_recover:
         cmp     bl,3                  ; the current task's mailbox
         jne     short message_dispatch_not3
         jmp     message_default_mailbox
@@ -8427,6 +8445,19 @@ int15_ustack:
         iret
 
 int15_handled:
+        cmp     byte ptr cs:err_used,0
+        je      short int15_handled_leave
+        push    ax                    ; with error recovery:  AL = 0 (no
+        push    si                    ; error), the object checks being
+        call    message_recover_flag  ; the messages' own
+        xor     al,al
+        xchg    al,byte ptr cs:err_flag[si]
+        pop     si
+        or      al,al
+        pop     ax
+        jz      short int15_handled_leave
+        xor     al,al
+int15_handled_leave:
         call    api_leave
         cmp     byte ptr cs:message_bl,0 ; (BL as the caller passed it)
         je      short int15_handled_bl
@@ -10674,6 +10705,15 @@ subtask_free:
         mov     ax,0DEF1h
         int     15h
         pop     bx
+        pop     ax
+        ret
+
+; SI = the index of the calling task's error recovery flag (err_flag).
+message_recover_flag:
+        push    ax
+        call    caller_tag
+        xor     ah,ah
+        mov     si,ax
         pop     ax
         ret
 
@@ -12957,6 +12997,8 @@ mailbox_name_length dw MAILBOX_SLOT_COUNT dup(0)
 mailbox_count  dw MAILBOX_SLOT_COUNT dup(0)
 mailbox_noted  dw MAILBOX_SLOT_COUNT dup(0) ; of them, given by the OBJECTQ
 mailbox_pri    dw MAILBOX_SLOT_COUNT dup(0) ; SETPRI:  the priority - 0Ah
+err_used       db 0                         ; 1:  a BH=80h-96h call was made
+err_flag       db 34 dup(0)                 ;   per task:  this call is one
 objq_best      dw 0                         ; the OBJECTQ's best ready priority
 objq_have      dw 0
 mailbox_head   dw MAILBOX_SLOT_COUNT dup(0)

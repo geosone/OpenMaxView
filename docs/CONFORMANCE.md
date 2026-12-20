@@ -68,7 +68,7 @@ releases are useful only for version-qualified scheduler, communications and
 | `REDRAW` | Missing | Damage tracking and repaint ordering |
 | `LOCK`/`SETESC` | Missing | Ownership, contention and callback rules |
 | `SETFLAGS`/`GETFLAGS` | Mailbox bits 0-2 | DV/X stream, EMS and non-owned modes; keyboard/pointer flags |
-| error-recovery messages `80h`-`96h` | Missing | Stack recovery and error-policy interaction |
+| error-recovery messages `80h`-`96h` | As `00h`-`16h` (`recover` test:  `81h`, `88h`), AL = 00h at the return, per task | The error codes 01h-04h (no object check reports them, a bad handle is ignored as before) and DESQview's BH at the return (it is 00h-16h) |
 | panel `DIR`/`APPLY` | Missing | Panel files, fields, returned window/keyboard handles |
 
 ## DESQview-specific services
