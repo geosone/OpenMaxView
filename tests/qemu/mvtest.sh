@@ -1123,7 +1123,7 @@ diserr)
         "wait:second_line:30 sleep:1 text:de1 key:esc"
     e=$(file diserr E.TXT)
     echo "$e" | sed 's/^/  /'
-    check "ESC closes it (status 27)" "echo '$e' | grep -q 'status 27'"
+    check "ESC closes it (status 1, as DESQview 2.80)" "echo '$e' | grep -q 'status 01 '"
     check "the screen behind it is back" "echo '$e' | grep -q 'restored 1'"
     ;;
 cwd)

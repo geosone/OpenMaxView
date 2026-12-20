@@ -2,7 +2,7 @@
 ; DISPEROR probe (tests/qemu, case diserr):  ERRPRB file
 ; the pop-up error window (INT 15h AX=101Fh) with a text, the status (27: ESC,
 ; 1, 2:  the mouse button), and whether the screen behind it is back
-; ("status 27 restored 1"; "nowin" if there was no window).
+; ("status 01 restored 1"; "nowin" if there was no window).
 
         .model tiny
         .386

@@ -65,11 +65,18 @@ start:
         mov     ax,myhnd
         call    puthex
         call    putnl
+        mov     si,offset t_cs  ; the routines run in this task:  its segment
+        call    puts
+        mov     ax,cs
+        call    puthex
+        call    putnl
         push    es
         push    40h
         pop     es
         mov     bx,es:[6Ch]
-vloop:  inc     dword ptr cnt   ; counting 20 s (no DOS, no BIOS call)
+vloop:  inc     dword ptr cnt   ; counting 20 s, a PAUSE each time round:
+        mov     ax,1000h        ; DESQview delivers a PGMINT when the task calls it
+        int     15h
         mov     ax,es:[6Ch]
         sub     ax,bx
         cmp     ax,20 * 18
@@ -119,7 +126,7 @@ cwait:  mov     ax,1000h
         jc      short cagain
         mov     bx,ax
         mov     ah,3Fh
-        mov     cx,16
+        mov     cx,24
         mov     dx,offset rbuf
         int     21h
         pushf
@@ -129,10 +136,16 @@ cwait:  mov     ax,1000h
         pop     ax
         popf
         jc      short cagain
-        cmp     ax,13           ; "handle HHHH" CR LF
+        cmp     ax,22           ; "handle HHHH" CR LF "cs SSSS" CR LF
         jb      short cagain
         mov     bx,offset rbuf+7
         call    parsehex
+        jc      short cagain
+        push    ax
+        mov     bx,offset rbuf+16
+        call    parsehex
+        mov     vcs,ax
+        pop     ax
         jnc     short cgot
 cagain: mov     ax,es:[6Ch]
         sub     ax,si
@@ -157,12 +170,12 @@ cgot:   pop     es
         mov     cx,18           ; let it count
         call    busy
         mov     bx,vhnd
-        mov     dx,cs
+        mov     dx,vcs
         mov     cx,offset r1
         mov     ax,1021h        ; PGMINT
         int     15h
         mov     bx,vhnd
-        mov     dx,cs
+        mov     dx,vcs
         mov     cx,offset r2
         mov     ax,1021h
         int     15h
@@ -358,6 +371,7 @@ puthex  endp
 
 utext   db      'PGMPRB V|C file',13,10,'$'
 t_handle db     'handle ',0
+t_cs    db      'cs ',0
 t_order db      'order ',0
 t_to    db      'timeout ',0
 stopf   db      'C:\PGMSTOP.TXT',0
@@ -372,6 +386,7 @@ role    db      ?
 handle  dw      ?
 myhnd   dw      ?
 vhnd    dw      ?
+vcs     dw      ?
 c1      dd      ?
 c2      dd      ?
 fname   db      80 dup (?)

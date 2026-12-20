@@ -1055,7 +1055,7 @@ int15_disperor:
         push    bp
         mov     bp,sp
         sub     sp,DE_SIZE
-        mov     word ptr [bp+DE_STAT],27
+        mov     word ptr [bp+DE_STAT],1
         mov     word ptr [bp+DE_TOFF],di
         mov     word ptr [bp+DE_TSEG],es
         mov     ax,bx
@@ -1422,7 +1422,7 @@ dw_loop:
         int     16h
         cmp     al,27
         jne     short dw_nokey
-        mov     word ptr [bp+DE_STAT],27
+        mov     word ptr [bp+DE_STAT],1
         jmp     short dw_out
 dw_nokey:
         cmp     byte ptr [bp+DE_DRAWF],0
