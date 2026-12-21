@@ -107,7 +107,7 @@ EXPECT_VDSFUNC='physical = linear FAIL'
 [ -s "$TICK" ] || { echo "no $TICK (make -C $MAXROOT TESTS)"; exit 2; }
 rm -f "$ROOT/build/mvkern.obj" "$ROOT/build/MVRUN.EXE"
 make -s -C "$ROOT" MVDEBUG=${MVDEBUG:-0} build/MVRUN.EXE build/MEMPROBE.COM \
-    build/KEYPROBE.COM build/CRITPRB.COM build/MAXVIEW.EXE build/DVTASK.COM build/STOPPRB.COM build/ERRPRB.COM build/POSWPRB.COM build/PGMPRB.COM build/PRIPRB.COM build/EOFPRB.COM build/RCVPRB.COM build/RDNPRB.COM build/LCKPRB.COM \
+    build/KEYPROBE.COM build/CRITPRB.COM build/MAXVIEW.EXE build/DVTASK.COM build/STOPPRB.COM build/ERRPRB.COM build/POSWPRB.COM build/PGMPRB.COM build/PRIPRB.COM build/EOFPRB.COM build/RCVPRB.COM build/RDNPRB.COM build/LCKPRB.COM build/MBQPRB.COM \
     build/MAXVTSR.COM build/CWDPROBE.COM build/EMSPROBE.COM build/GFXPROBE.COM build/LEAKPRB.COM build/IPCPRB.COM \
     build/MAXVANSI.COM build/KBDPRB.COM build/WINPRB.COM build/STRPRB.COM build/QRYPRB.COM build/CRTPRB.COM \
     build/OBQPRB.COM build/NTFPRB.COM build/FLDPRB.COM build/SELPRB.COM build/NUMPRB.COM build/MSEPRB.COM build/BCSPRB.COM build/PTRPRB.COM build/WOBPRB.COM build/MENU.COM build/HELLO.COM build/MOUSE.COM build/COUNTDN.COM build/SERVE.COM build/ASK.COM build/SUBPRB.COM build/WORMS.COM build/LAUNCH.COM build/OWNPRB.COM build/SOWPRB.COM build/SERPRB.COM build/PANPRB.COM build/ALWPRB.COM build/IPXPRB.COM build/NBPRB.COM build/SPXPRB.COM build/RTCPRB.COM build/PRNPRB.COM build/MVTEST.PLB || exit 2
@@ -1128,6 +1128,15 @@ lock)
     check "the second task found the mailbox by its name" "echo '$c' | grep -q 'found 1'"
     check "it waited for the holder's CLOSE (at least 4 s of the 20)" "[ -n '$w' ] && [ '$w' -ge 72 ]"
     check "and not for ever" "[ -n '$w' ] && [ '$w' -le 700 ]"
+    ;;
+mbq)
+    echo "== mbq:  a new, opened mailbox with a message in the OBJECTQ?"
+    printf 'C:\\MAXVTSR.COM\r\nC:\\MBQPRB.COM C:\\M.TXT\r\n' > "$OUT/M.BAT"
+    CMD="C:\\M.BAT" run mbq 20 "" "$OUT/M.BAT $ROOT/build/MAXVTSR.COM $ROOT/build/MBQPRB.COM"
+    q=$(file mbq M.TXT | tr '\n' '|')
+    echo "  M: $q"
+    ta=$(echo "$q" | sed -n 's/^A \([0-9A-F:]*\)|.*/\1/p')
+    check "READ 07h:  the timer, not the new mailbox with its message (DESQview 2.80)" "[ -n '$ta' ] && echo '$q' | grep -q \"r1 4 $ta\""
     ;;
 recover)
     echo "== recover:  messages with error recovery (INT 15h AH=12h BH=80h-96h)"

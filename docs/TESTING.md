@@ -149,6 +149,7 @@ DESQview test:
 | `setpri` | PRIPRB:  two timers (1 s, A started first), B's priority set to 15h:  GETPRI gives 0Ah and 15h, READ 07h returns B before A (as DESQview 2.80) |
 | `readn` | RDNPRB:  its own window gets "HelloWorld123", the cursor back to 0,0; READN of 5, 5 and 200 (length, address, the characters there in hex) and REDRAW (AL):  length 5 / 80 (DESQview: 200), AL 00 (`dvcompare.sh readn`) |
 | `lock` | LCKPRB V (NEW mailbox named LCKPRB, LOCK, 20 s, CLOSE) and C (3 s, FINDMAIL, LOCK, the ticks it waited):  C waited for the CLOSE (`dvcompare.sh lock`:  DESQview 2.80 waits too) |
+| `mbq` | MBQPRB:  a timer (1 s) and a new, opened mailbox with a message:  READ 07h gives the timer (DESQview 2.80:  only the task's own mailbox is in the OBJECTQ; `dvcompare.sh mbq`) |
 | `eof` | EOFPRB:  EOF of a window object after AT rows 0-6 (of 4) gives 0 each, of an empty open mailbox and after a WRITE 0 (as DESQview 2.80) |
 | `recover` | RCVPRB:  NEW mailbox with BH=81h and SIZEOF with BH=88h work as 01h/08h and leave AL (FFh); a handle that is none gives AL=83h; a plain SIZEOF leaves AL alone (as DESQview 2.80) |
 | `cwd` | current directory per task (CDS), MVRUN's unchanged |

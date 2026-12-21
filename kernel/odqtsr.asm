@@ -9755,6 +9755,8 @@ objectq_read_mailbox:
         je      short objectq_read_mailbox_next
         cmp     word ptr cs:mailbox_owner[si],dx
         jne     short objectq_read_mailbox_next
+        cmp     word ptr cs:mailbox_default[si],0
+        je      short objectq_read_mailbox_next
         mov     ax,word ptr cs:mailbox_noted[si]
         cmp     ax,word ptr cs:mailbox_count[si]
         jae     short objectq_read_mailbox_next
@@ -9938,6 +9940,8 @@ obr_mailbox:
         je      short obr_mailbox_next
         cmp     word ptr cs:mailbox_owner[si],dx
         jne     short obr_mailbox_next
+        cmp     word ptr cs:mailbox_default[si],0 ; (only the task's own
+        je      short obr_mailbox_next            ; mailbox is queued:  DV 2.80)
         mov     ax,word ptr cs:mailbox_noted[si]
         cmp     ax,word ptr cs:mailbox_count[si]
         jae     short obr_mailbox_next

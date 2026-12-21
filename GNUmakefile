@@ -155,6 +155,12 @@ $(BUILD)/lckprb.obj: tests/lckprb.asm | $(BUILD)
 $(BUILD)/LCKPRB.COM: $(BUILD)/lckprb.obj
 	cd $(BUILD) && $(JWLINK) format dos com name LCKPRB.COM option quiet option map=LCKPRB.MAP file lckprb.obj
 
+$(BUILD)/mbqprb.obj: tests/mbqprb.asm | $(BUILD)
+	$(JWASM) -Zm -c -q -W1 -Fo$@ $<
+
+$(BUILD)/MBQPRB.COM: $(BUILD)/mbqprb.obj
+	cd $(BUILD) && $(JWLINK) format dos com name MBQPRB.COM option quiet option map=MBQPRB.MAP file mbqprb.obj
+
 $(BUILD)/rcvprb.obj: tests/rcvprb.asm | $(BUILD)
 	$(JWASM) -Zm -c -q -W1 -Fo$@ $<
 

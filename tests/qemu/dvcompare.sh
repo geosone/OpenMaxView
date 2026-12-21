@@ -33,13 +33,13 @@ MVOUT=$ROOT/build/test-qemu
 DVIMG=${DVIMG:-$HOME/mars/scratch-386max/dvbbs.img}
 TICK=$MAXROOT/build/TESTS/TICK.EXE
 export MTOOLS_SKIP_CHECK=1
-CASES=${*:-two dvapi cwd ems gfx rtc eof readn lock recover setpri pgmint poswin diserr}
+CASES=${*:-two dvapi cwd ems gfx rtc eof readn lock mbq recover setpri pgmint poswin diserr}
 
 [ -s "$DVIMG" ] || { echo "no DESQview image $DVIMG (DVIMG=)"; exit 2; }
 [ -s "$TICK" ] || { echo "no $TICK (make -C $MAXROOT TESTS)"; exit 2; }
 make -s -C "$ROOT" build/DVTASK.COM build/CWDPROBE.COM build/EMSPROBE.COM \
     build/GFXPROBE.COM build/KEYPROBE.COM build/RTCPRB.COM build/MAXVTSR.COM \
-    build/EOFPRB.COM build/RCVPRB.COM build/RDNPRB.COM build/LCKPRB.COM build/PRIPRB.COM build/PGMPRB.COM build/POSWPRB.COM build/ERRPRB.COM || exit 2
+    build/EOFPRB.COM build/RCVPRB.COM build/RDNPRB.COM build/LCKPRB.COM build/MBQPRB.COM build/PRIPRB.COM build/PGMPRB.COM build/POSWPRB.COM build/ERRPRB.COM || exit 2
 mkdir -p "$OUT"
 B=$ROOT/build
 
@@ -97,6 +97,8 @@ setpri)
     dvrun setpri "$READY $(open d,1 _1__DOS) type:C:\\PRIPRB_C:\\P.TXT sleep:8 text:run" "$B/PRIPRB.COM" & ;;
 pgmint)
     dvrun pgmint "$READY $(open d,1 _1__DOS) type:C:\\PGMPRB_V_C:\\V.TXT sleep:3 $(open d,1 _2__DOS) type:C:\\PGMPRB_C_C:\\C.TXT sleep:30 text:run" "$B/PGMPRB.COM" & ;;
+mbq)
+    dvrun mbq "$READY $(open d,1 _1__DOS) type:C:\\MBQPRB_C:\\M.TXT sleep:10 text:run" "$B/MBQPRB.COM" & ;;
 lock)
     dvrun lock "$READY $(open d,1 _1__DOS) type:C:\\LCKPRB_V_C:\\V.TXT sleep:3 $(open d,1 _2__DOS) type:C:\\LCKPRB_C_C:\\C.TXT sleep:50 text:run" "$B/LCKPRB.COM" & ;;
 poswin)
@@ -179,6 +181,8 @@ setpri)
 pgmint)
     row "pgmint:  order the routines ran" "$(dvfile pgmint V.TXT | awk '$1 == "order" {print $2}')" "$(mvfile pgmint V.TXT | awk '$1 == "order" {print $2}')"
     row "pgmint:  victim counted on after" "$(dvfile pgmint V.TXT | awk '$1 == "ret" {print ($2 > 1000 ? "yes" : "no")}')" "$(mvfile pgmint V.TXT | awk '$1 == "ret" {print ($2 > 1000 ? "yes" : "no")}')" ;;
+mbq)
+    row "mbq:  timer, mailbox, the two READ 07h" "$(dvfile mbq M.TXT | tr '\n' ' ')" "$(mvfile mbq M.TXT | tr '\n' ' ')" ;;
 lock)
     row "lock:  C's file (found, locking, waited ticks)" "$(dvfile lock C.TXT | tr '\n' ' ')" "$(mvfile lock C.TXT | tr '\n' ' ')" ;;
 poswin)
