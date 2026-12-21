@@ -63,6 +63,8 @@ static const field fixed[] = {
     { 3, 10, 30, F_TEXT, 0, sizeof(((odq_settings *)0)->learn_quote),
       AT(learn_quote), "Quoting character" },
     { 3, 15, 30, F_NUM, 64, 1024, AT(script_keys), "Keys in a script" },
+    { 3, 18, 30, F_TEXT, 0, sizeof(((odq_settings *)0)->desq_key),
+      AT(desq_key), "DESQ Key A/C/0" },
     { 3, 21, 30, F_TEXT, 0, sizeof(((odq_settings *)0)->reboot_window),
       AT(reboot_window), "Reboot Window" },
     { 3, 22, 30, F_TEXT, 0, sizeof(((odq_settings *)0)->reboot_system),
@@ -475,6 +477,7 @@ static void print_settings(const odq_settings *settings)
     printf("SWAP_DIR=%s\n", settings->swap_dir);
     printf("LEARN=%s\n", settings->learn ? "YES" : "NO");
     printf("LEARN_QUOTE=%s\n", settings->learn_quote);
+    printf("DESQ_KEY=%s\n", settings->desq_key);
     printf("REBOOT_WINDOW=%s\n", settings->reboot_window);
     printf("REBOOT_SYSTEM=%s\n", settings->reboot_system);
     printf("SHIFT_STATES=%s\n", settings->shift_states ? "YES" : "NO");

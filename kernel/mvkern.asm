@@ -257,7 +257,9 @@ yieldf   dw     0               ; scheduler:  the task waits
 pgip     dw     0               ; pgmtask:  the routine
 pgcs     dw     0
 i28seen  dw     0               ; polls left after INT 28h without a yield of their own
-altpend  dw     0               ; Alt pressed, no other key since
+deskkey  db     38h             ; the DESQ key's scan code (Alt; Setup's DESQ Key)
+deskup   db     0B8h            ; and its release
+altpend  dw     0               ; the DESQ key pressed, no other key since
 dvkey    dw     0               ; Alt alone:  task 0
 ; Learn (MAXVIEW's scripts):  keys taken from the task with the keys
 ; (script keys), its keys recorded, events for task 0 (mvk_keyget)
@@ -2400,7 +2402,7 @@ i15_key:
         les     bx,cs:sda_ptr
         cmp     byte ptr es:[bx],0
         jne     i15_chain
-        cmp     al,0B8h         ; Alt released
+        cmp     al,cs:deskup    ; the DESQ key (Alt) released
         jne     i15_alt
         xor     bx,bx
         xchg    bx,cs:altpend   ; alone?
@@ -2427,7 +2429,7 @@ i15_alt:
         test    al,80h          ; another key pressed:  no Alt alone
         jnz     i15_ctl
         xor     bx,bx
-        cmp     al,38h
+        cmp     al,cs:deskkey
         jne     @F
         inc     bx
 @@:     mov     cs:altpend,bx
@@ -4827,7 +4829,22 @@ mvk_shiftsep_ endp
 ; key, which, Alt, Shift, Ctrl, then Reboot System's) of the system keys
 mvk_syskey_ proc near
         cmp     ax,10
-        jae     short msk_ret
+        jb      short msk_keys
+        jne     short msk_ret
+        mov     al,38h                  ; 10:  the DESQ key, A Alt, C Ctrl, else none
+        cmp     dl,'C'
+        jne     short @F
+        mov     al,1Dh
+@@:     cmp     dl,'A'
+        je      short @F
+        cmp     dl,'C'
+        je      short @F
+        mov     al,0FFh
+@@:     mov     cs:deskkey,al
+        or      al,80h
+        mov     cs:deskup,al
+        ret
+msk_keys:
         push    bx
         mov     bx,ax
         mov     byte ptr cs:syskeys[bx],dl

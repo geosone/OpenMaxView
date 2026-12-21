@@ -100,7 +100,7 @@ MAXROOT=${MAXROOT:-$(cd "$ROOT/../Open386MAX" && pwd)}
 OUT=$ROOT/build/test-qemu
 TICK=$MAXROOT/build/TESTS/TICK.EXE
 export MTOOLS_SKIP_CHECK=1
-CASES=${*:-two mem serial comlat nodes samecom keys kill crit desk deskmany win rearr mrs tune dvpopt dvpwin setup colors blank lefthand ipx ipx7a ipxmany netbios spx tcpip rtc printer mvlaunch memstat dossvc video mark help catalog learn lmem lquote shift reboot syskeys lpause dial scis paste ntf alw vntf swap noswap dvapi stop pgmint setpri eof readn lock recover diserr poswin cwd ems gfx objs ipc kbd objq fields selects records mouse fieldops pointer pntf revive wobj panel menu demos countdn serve subtask worms launch ownwin subown wwrite wstream wquery crtc many progs}
+CASES=${*:-two mem serial comlat nodes samecom keys kill crit desk deskmany win rearr mrs tune dvpopt dvpwin setup colors blank lefthand ipx ipx7a ipxmany netbios spx tcpip rtc printer mvlaunch memstat dossvc video mark help catalog learn lmem lquote shift reboot syskeys deskkey lpause dial scis paste ntf alw vntf swap noswap dvapi stop pgmint setpri eof readn lock recover diserr poswin cwd ems gfx objs ipc kbd objq fields selects records mouse fieldops pointer pntf revive wobj panel menu demos countdn serve subtask worms launch ownwin subown wwrite wstream wquery crtc many progs}
 PROGS=${PROGS:-XMSFUNC XMSLOCK EMSFUNC EMSMORE VCPIFUNC VDSFUNC V86FUNC INT15 A20 DPMIMISC RMCBNEST PMSTACK}
 JOBS=${JOBS:-6}
 EXPECT_VDSFUNC='physical = linear FAIL'
@@ -876,6 +876,18 @@ syskeys)
     check "Ctrl+Del:  DosTwo closed, ProbeA left" "grep -q 'ProbeA' '$d/list.txt' && ! grep -q 'DosTwo' '$d/list.txt'"
     check "ProbeA ran on (xz)" "[ '$k1' = xz ]"
     check "no reboot:  DOS works afterwards" "grep -q '^syskeys end' '$d/end.txt'"
+    ;;
+deskkey)
+    echo "== deskkey:  MAXVSET.INI DESQ_KEY=C:  Ctrl alone opens the menu, Alt alone does not"
+    printf 'DESQ_KEY=C\r\n' > "$OUT/MAXVSET.INI"
+    cfg=$OUT/MAXVIEW.CFG
+    printf 'A|ProbeA|C:\\KEYPROBE.COM C:\\K1.TXT B||64|640\r\n' > "$cfg"
+    CMD="C:\\MAXVIEW" END="wait:deskkey_end:30" run deskkey 0 "" \
+        "$ROOT/build/MAXVIEW.EXE $ROOT/build/MAXVTSR.COM $ROOT/build/MAXVANSI.COM $ROOT/build/KEYPROBE.COM $cfg $OUT/MAXVSET.INI" \
+        "wait:Open_Program:60 key:ret wait:keyprobe_B_ready:20 key:alt sleep:3 text:alt key:ctrl wait:Switch_Windows:20 text:ctrl key:esc,esc sleep:2 key:z sleep:1 key:dot wait:ProbeA_ended:20 key:alt wait:Exit_to_DOS:10 key:y sleep:3 type:echo_deskkey_end"
+    d=$OUT/deskkey
+    check "Alt alone:  no menu" "! grep -q 'Switch Windows' '$d/alt.txt'"
+    check "Ctrl alone:  the menu" "grep -q 'Switch Windows' '$d/ctrl.txt'"
     ;;
 lpause)
     echo "== lpause:  Learn's Fixed-Size Pause, Variable Pause and Time Delay"
