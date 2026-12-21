@@ -71,6 +71,8 @@ void odq_settings_defaults(odq_settings *settings)
     settings->swapping = 1;
     settings->learn = 1;
     strcpy(settings->learn_quote, "`");
+    strcpy(settings->reboot_window, "DEEDE");
+    strcpy(settings->reboot_system, "DKNLE");
     settings->shift_states = 1;
     settings->net_buffers = 8;
     settings->script_keys = 1024;
@@ -201,6 +203,10 @@ int odq_settings_load(const char *path, odq_settings *settings,
             destination = &parsed.shift_states;
         else if (equal_text(name, "LEARN_QUOTE"))
             text = parsed.learn_quote, text_size = sizeof parsed.learn_quote;
+        else if (equal_text(name, "REBOOT_WINDOW"))
+            text = parsed.reboot_window, text_size = sizeof parsed.reboot_window;
+        else if (equal_text(name, "REBOOT_SYSTEM"))
+            text = parsed.reboot_system, text_size = sizeof parsed.reboot_system;
         else if (equal_text(name, "LEARN"))
             destination = &parsed.learn;
         else if (equal_text(name, "MOUSE"))
@@ -345,6 +351,8 @@ int odq_settings_save(const char *path, const odq_settings *settings)
     fprintf(stream, "SWAP_DIR=%s\n", settings->swap_dir);
     fprintf(stream, "LEARN=%s\n", settings->learn ? "YES" : "NO");
     fprintf(stream, "LEARN_QUOTE=%s\n", settings->learn_quote);
+    fprintf(stream, "REBOOT_WINDOW=%s\n", settings->reboot_window);
+    fprintf(stream, "REBOOT_SYSTEM=%s\n", settings->reboot_system);
     fprintf(stream, "SHIFT_STATES=%s\n",
             settings->shift_states ? "YES" : "NO");
     fprintf(stream, "MOUSE=%s\n", settings->mouse ? "YES" : "NO");

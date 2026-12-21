@@ -210,6 +210,7 @@ KDATASIZE equ   MAXTASK*(size TASK) + 32 + KSTACK + ISTACK + 4096 + 1024 + 80 + 
         public  mvk_tune_
         public  mvk_prncont_
         public  mvk_quote_
+        public  mvk_syskey_
         public  mvk_shiftsep_
 
 ; kernel data in CS:  the IRQ handlers find it without DS
@@ -266,6 +267,11 @@ skeys    dw     16 dup (0)
 ; Learn's quoting character (0 none):  swallowed, the next key not a
 ; script key (kqpend)
 kquote   db     0
+; Setup's system keys, Reboot Window then Reboot System:  the key (D:  Del,
+; 0:  none), which (E either, K keypad), Alt, Shift, Ctrl (N neither, E
+; either, L left, R right, B both, D don't care), as DESQview's table
+syskeys  db     'D','E','E','D','E'
+         db     'D','K','N','L','E'
 kqpend   db     0
 ; Setup's separate shift states (kshsep):  the lock bits of 40:17h
 ; (Insert, Caps, Num, Scroll Lock) of each task (kshf), the task whose
@@ -2472,20 +2478,134 @@ i15_old:
 i15_del:
         xor     bx,bx
         mov     es,bx
-        mov     bl,es:[417h]
-        and     bl,0Ch
-        cmp     bl,0Ch          ; Ctrl and Alt
-        jne     i15_chain
-        test    byte ptr es:[417h],2
-        jz      @F
-        test    byte ptr es:[496h],2    ; (E0h before:  the grey Del)
-        jz      i15_chain
-@@:     push    cx
+        mov     bx,offset syskeys + 5   ; Reboot System first (it has no
+        call    syskey_test             ; Alt, so no row of Reboot Window
+        jc      i15_reset               ; is also it)
+        mov     bx,offset syskeys
+        call    syskey_test
+        jnc     i15_chain
+        push    cx
         mov     al,4
         mov     cx,cs:kfocus
         call    kevput
         pop     cx
         jmp     i15_ours
+; Reboot System:  the PC restarts (warm:  40:72 = 1234h; the keyboard
+; controller's reset line)
+i15_reset:
+        cli
+        xor     ax,ax
+        mov     es,ax
+        mov     word ptr es:[472h],1234h
+        mov     al,0FEh
+        out     64h,al
+i15_rwait:
+        hlt
+        jmp     short i15_rwait
+
+; CF set if the Del just pressed (ES = 0) is the key row CS:BX of syskeys
+; asks for, with the right Alt, Shift and Ctrl held
+syskey_test proc near
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        mov     si,bx
+        cmp     byte ptr cs:[si],'D'
+        jne     sk_no
+        mov     ah,es:[496h]
+        mov     al,cs:[si+1]
+        cmp     al,'E'
+        je      short sk_which
+        cmp     al,'K'                  ; the keypad's:  no E0 before
+        jne     sk_no
+        test    ah,2
+        jnz     sk_no
+sk_which:
+        mov     bh,es:[417h]
+        mov     bl,es:[418h]
+        mov     dl,cs:[si+2]            ; Alt
+        mov     al,bh
+        and     al,8
+        mov     cl,bl
+        and     cl,2
+        mov     ch,ah
+        and     ch,8
+        call    sk_mode
+        jc      short sk_no
+        mov     dl,cs:[si+3]            ; Shift
+        mov     al,bh
+        and     al,3
+        mov     cl,bh
+        and     cl,2
+        mov     ch,bh
+        and     ch,1
+        call    sk_mode
+        jc      short sk_no
+        mov     dl,cs:[si+4]            ; Ctrl
+        mov     al,bh
+        and     al,4
+        mov     cl,bl
+        and     cl,1
+        mov     ch,ah
+        and     ch,4
+        call    sk_mode
+        jc      short sk_no
+        stc
+        jmp     short sk_out
+sk_no:
+        clc
+sk_out:
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+syskey_test endp
+
+; DL the mode (N, E, L, R, B, D), AL any, CL left, CH right (non-zero:
+; held):  CF set if not as asked
+sk_mode proc near
+        cmp     dl,'D'
+        je      short skm_ok
+        cmp     dl,'N'
+        jne     short skm_e
+        or      al,al
+        jz      short skm_ok
+        jmp     short skm_bad
+skm_e:  cmp     dl,'E'
+        jne     short skm_l
+        or      al,al
+        jnz     short skm_ok
+        jmp     short skm_bad
+skm_l:  cmp     dl,'L'
+        jne     short skm_r
+        or      cl,cl
+        jz      short skm_bad
+        or      ch,ch
+        jnz     short skm_bad
+        jmp     short skm_ok
+skm_r:  cmp     dl,'R'
+        jne     short skm_b
+        or      ch,ch
+        jz      short skm_bad
+        or      cl,cl
+        jnz     short skm_bad
+        jmp     short skm_ok
+skm_b:  cmp     dl,'B'
+        jne     short skm_bad
+        or      cl,cl
+        jz      short skm_bad
+        or      ch,ch
+        jz      short skm_bad
+skm_ok: clc
+        ret
+skm_bad:
+        stc
+        ret
+sk_mode endp
 int15   endp
 
 ; INT 15h AX=DEF0h (MAXVTSR, for a DESQview subtask:  NEW of a window with
@@ -4702,6 +4822,19 @@ mvk_shiftsep_ proc near
         pop     bx
         ret
 mvk_shiftsep_ endp
+
+; void mvk_syskey(unsigned i, unsigned c):  byte i (0-9:  Reboot Window's
+; key, which, Alt, Shift, Ctrl, then Reboot System's) of the system keys
+mvk_syskey_ proc near
+        cmp     ax,10
+        jae     short msk_ret
+        push    bx
+        mov     bx,ax
+        mov     byte ptr cs:syskeys[bx],dl
+        pop     bx
+msk_ret:
+        ret
+mvk_syskey_ endp
 
 ; void mvk_quote(unsigned c):  Learn's quoting character (0:  none)
 mvk_quote_ proc near

@@ -26,6 +26,11 @@ typedef struct odq_settings {
     char swap_dir[64];
     unsigned learn;
     char learn_quote[2];
+    /* Setup's system keys (Reboot Window, Reboot System):  five letters,
+     * the key (D Del, 0 none), which (E either, K keypad), Alt, Shift and
+     * Ctrl (N neither, E either, L left, R right, B both, D don't care) */
+    char reboot_window[6];
+    char reboot_system[6];
     unsigned shift_states;      /* separate shift states for each window */        /* Learn's quoting character (blank:  none) */
     unsigned char window[9][4];
     /* Mouse:  used, left-handed; Video:  blank the screen after minutes

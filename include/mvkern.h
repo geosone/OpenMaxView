@@ -70,6 +70,9 @@ void mvk_prncont(unsigned on);
 /* Learn's quoting character c (0:  none):  the task with the keys does
  * not get it, its next key is not a script key (twice:  the character). */
 void mvk_quote(unsigned c);
+/* Setup's system keys, byte i (0-9: Reboot Window's key, which, Alt, Shift,
+ * Ctrl, then Reboot System's) set to the letter c. */
+void mvk_syskey(unsigned i, unsigned c);
 /* on:  each task its own Caps, Num, Scroll Lock and Insert (DESQview's
  * separate shift states); a new task starts with those of now. */
 void mvk_shiftsep(unsigned on);

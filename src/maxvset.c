@@ -63,6 +63,10 @@ static const field fixed[] = {
     { 3, 10, 30, F_TEXT, 0, sizeof(((odq_settings *)0)->learn_quote),
       AT(learn_quote), "Quoting character" },
     { 3, 15, 30, F_NUM, 64, 1024, AT(script_keys), "Keys in a script" },
+    { 3, 21, 30, F_TEXT, 0, sizeof(((odq_settings *)0)->reboot_window),
+      AT(reboot_window), "Reboot Window" },
+    { 3, 22, 30, F_TEXT, 0, sizeof(((odq_settings *)0)->reboot_system),
+      AT(reboot_system), "Reboot System" },
     { 3, 17, 6, F_BOOL, 0, 1, AT(shift_states),
       "Separate shift states for each window" },
     { 4, 6, 6, F_BOOL, 0, 1, AT(mouse), "Use a mouse" },
@@ -202,6 +206,7 @@ static void draw(odq_settings *settings, unsigned page, unsigned selected,
         mvui_write(13, 4, "the program, not to its script; twice:", MVUI_DATA);
         mvui_write(14, 4, "the character itself.  Blank:  none.", MVUI_DATA);
         mvui_write(19, 4, "Caps, Num, Scroll Lock, Insert.", MVUI_DATA);
+        mvui_write(20, 4, "System keys:  Del E/K Alt Shift Ctrl N E L R B D", MVUI_DATA);
         break;
     case 4:
         mvui_write(11, 4, "For DESQview programs' pointers and", MVUI_DATA);
@@ -470,6 +475,8 @@ static void print_settings(const odq_settings *settings)
     printf("SWAP_DIR=%s\n", settings->swap_dir);
     printf("LEARN=%s\n", settings->learn ? "YES" : "NO");
     printf("LEARN_QUOTE=%s\n", settings->learn_quote);
+    printf("REBOOT_WINDOW=%s\n", settings->reboot_window);
+    printf("REBOOT_SYSTEM=%s\n", settings->reboot_system);
     printf("SHIFT_STATES=%s\n", settings->shift_states ? "YES" : "NO");
     printf("MOUSE=%s\n", settings->mouse ? "YES" : "NO");
     printf("LEFT_HANDED=%s\n", settings->left_handed ? "YES" : "NO");

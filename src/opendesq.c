@@ -39,6 +39,11 @@
 /* Multitasking (kernel/mvkern.asm on Open 386MAX or QEMM):  each program
  * a task of its own, full screen; we are task 0, Alt alone comes back.
  * Without QPI programs run one at a time in the foreground. */
+static unsigned syskey_upper(char c)
+{
+    return (unsigned char)(c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c);
+}
+
 static int mv_on;
 static char task_title[MVK_MAXTASK][ODQ_TITLE_LEN + 1];
 static unsigned char task_live[MVK_MAXTASK];
@@ -861,6 +866,13 @@ static void start_multitasking(char *status)
     mvk_quote(mv_settings->learn ?      /* Keyboard */
               (unsigned char)mv_settings->learn_quote[0] : 0);
     mvk_shiftsep(mv_settings->shift_states);
+    if (strlen(mv_settings->reboot_window) == 5 &&      /* system keys */
+        strlen(mv_settings->reboot_system) == 5) {
+        for (i = 0; i < 5; ++i) {
+            mvk_syskey(i, syskey_upper(mv_settings->reboot_window[i]));
+            mvk_syskey(5 + i, syskey_upper(mv_settings->reboot_system[i]));
+        }
+    }
     mv_on = 1;
 }
 

@@ -100,7 +100,7 @@ MAXROOT=${MAXROOT:-$(cd "$ROOT/../Open386MAX" && pwd)}
 OUT=$ROOT/build/test-qemu
 TICK=$MAXROOT/build/TESTS/TICK.EXE
 export MTOOLS_SKIP_CHECK=1
-CASES=${*:-two mem serial comlat nodes samecom keys kill crit desk deskmany win rearr mrs tune dvpopt dvpwin setup colors blank lefthand ipx ipx7a ipxmany netbios spx tcpip rtc printer mvlaunch memstat dossvc video mark help catalog learn lmem lquote shift reboot lpause dial scis paste ntf alw vntf swap noswap dvapi stop pgmint setpri eof readn lock recover diserr poswin cwd ems gfx objs ipc kbd objq fields selects records mouse fieldops pointer pntf revive wobj panel menu demos countdn serve subtask worms launch ownwin subown wwrite wstream wquery crtc many progs}
+CASES=${*:-two mem serial comlat nodes samecom keys kill crit desk deskmany win rearr mrs tune dvpopt dvpwin setup colors blank lefthand ipx ipx7a ipxmany netbios spx tcpip rtc printer mvlaunch memstat dossvc video mark help catalog learn lmem lquote shift reboot syskeys lpause dial scis paste ntf alw vntf swap noswap dvapi stop pgmint setpri eof readn lock recover diserr poswin cwd ems gfx objs ipc kbd objq fields selects records mouse fieldops pointer pntf revive wobj panel menu demos countdn serve subtask worms launch ownwin subown wwrite wstream wquery crtc many progs}
 PROGS=${PROGS:-XMSFUNC XMSLOCK EMSFUNC EMSMORE VCPIFUNC VDSFUNC V86FUNC INT15 A20 DPMIMISC RMCBNEST PMSTACK}
 JOBS=${JOBS:-6}
 EXPECT_VDSFUNC='physical = linear FAIL'
@@ -445,7 +445,7 @@ setup)
     E="key:ret key:backspace,backspace"
     CMD="C:\\MAXVSET" END="wait:setup_end:30" run setup 0 "" \
         "$ROOT/build/MAXVIEW.EXE $ROOT/build/MAXVTSR.COM $ROOT/build/MAXVANSI.COM $ROOT/build/MAXVSET.EXE $cfg" \
-        "wait:Load_resident:60 key:p wait:Foreground_ticks:10 $E type:9 sleep:1 text:perf key:s wait:Swapping_directory:10 key:spc key:down key:ret type:C:\\SW sleep:1 text:swap key:k wait:Use_Learn:10 key:spc key:w wait:Window_Positions:10 $E type:3 key:right $E type:10 key:right $E type:8 key:right $E type:40 sleep:1 text:wpos key:a wait:Dialer_baud:10 key:down $E type:4 sleep:1 text:dial key:m wait:Left-handed:10 key:down key:spc key:v wait:Blank_the_screen:10 key:down $E type:5 sleep:1 text:video key:f2 wait:Settings_saved:10 key:esc sleep:3 type:MAXVSET_/LIST_>C:\\SL.TXT sleep:3 type:MAXVIEW wait:Open_Program:60 key:ret sleep:5 key:shift-alt sleep:3 text:sa $M sleep:1 mon:xp+/4000xb+0xb8000>v1 key:r wait:Tune_Performance:10 key:t wait:This_Window:10 sleep:1 text:tune key:esc,esc sleep:2 $M key:q wait:Are_you_sure:10 key:y gone:Switch_Windows:30 sleep:2 type:echo_setup_end"
+        "wait:Load_resident:60 key:p wait:Foreground_ticks:10 $E type:9 sleep:1 text:perf key:s wait:Swapping_directory:10 key:spc key:down key:ret type:C:\\SW sleep:1 text:swap key:k wait:Use_Learn:10 sleep:1 text:kbd key:spc key:w wait:Window_Positions:10 $E type:3 key:right $E type:10 key:right $E type:8 key:right $E type:40 sleep:1 text:wpos key:a wait:Dialer_baud:10 key:down $E type:4 sleep:1 text:dial key:m wait:Left-handed:10 key:down key:spc key:v wait:Blank_the_screen:10 key:down $E type:5 sleep:1 text:video key:f2 wait:Settings_saved:10 key:esc sleep:3 type:MAXVSET_/LIST_>C:\\SL.TXT sleep:3 type:MAXVIEW wait:Open_Program:60 key:ret sleep:5 key:shift-alt sleep:3 text:sa $M sleep:1 mon:xp+/4000xb+0xb8000>v1 key:r wait:Tune_Performance:10 key:t wait:This_Window:10 sleep:1 text:tune key:esc,esc sleep:2 $M key:q wait:Are_you_sure:10 key:y gone:Switch_Windows:30 sleep:2 type:echo_setup_end"
     d=$OUT/setup
     sl=$(file setup SL.TXT | tr '\n' ' ')
     echo "  /LIST:  $sl"
@@ -860,6 +860,22 @@ reboot)
     check "Ctrl+Alt+Del:  DosTwo closed, ProbeA left" "grep -q 'ProbeA' '$d/list.txt' && ! grep -q 'DosTwo' '$d/list.txt'"
     check "ProbeA ran on (xz)" "[ '$k1' = xz ]"
     check "no reboot:  DOS works afterwards" "grep -q '^reboot end' '$d/end.txt'"
+    ;;
+syskeys)
+    echo "== syskeys:  MAXVSET.INI REBOOT_WINDOW=DENDE:  Ctrl+Del (no Alt) is Reboot Window, the window closed, the others on"
+    printf 'REBOOT_WINDOW=DENDE\r\n' > "$OUT/MAXVSET.INI"
+    cfg=$OUT/MAXVIEW.CFG
+    printf 'A|ProbeA|C:\\KEYPROBE.COM C:\\K1.TXT B||64|640\r\nD|DosTwo|C:\\COMMAND.COM||64|640\r\n' > "$cfg"
+    M="key:alt wait:Switch_Windows:20"
+    CMD="C:\\MAXVIEW" END="wait:syskeys_end:30" run syskeys 0 "" \
+        "$ROOT/build/MAXVIEW.EXE $ROOT/build/MAXVTSR.COM $ROOT/build/MAXVANSI.COM $ROOT/build/KEYPROBE.COM $cfg $OUT/MAXVSET.INI" \
+        "wait:Open_Program:60 key:ret wait:keyprobe_B_ready:20 key:x sleep:1 $M key:o wait:Change_a_Program:20 key:d sleep:5 text:a key:ctrl-delete sleep:5 text:b $M key:s sleep:2 text:list key:esc,esc sleep:2 key:z sleep:1 key:dot wait:ProbeA_ended:20 key:esc wait:Exit_to_DOS:10 key:y sleep:3 type:echo_syskeys_end"
+    d=$OUT/syskeys
+    k1=$(file syskeys K1.TXT)
+    echo "  K1 $k1"
+    check "Ctrl+Del:  DosTwo closed, ProbeA left" "grep -q 'ProbeA' '$d/list.txt' && ! grep -q 'DosTwo' '$d/list.txt'"
+    check "ProbeA ran on (xz)" "[ '$k1' = xz ]"
+    check "no reboot:  DOS works afterwards" "grep -q '^syskeys end' '$d/end.txt'"
     ;;
 lpause)
     echo "== lpause:  Learn's Fixed-Size Pause, Variable Pause and Time Delay"
