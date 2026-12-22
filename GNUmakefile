@@ -257,6 +257,12 @@ $(BUILD)/ptrprb.obj: tests/ptrprb.asm | $(BUILD)
 $(BUILD)/PTRPRB.COM: $(BUILD)/ptrprb.obj
 	cd $(BUILD) && $(JWLINK) format dos com name PTRPRB.COM option quiet option map=PTRPRB.MAP file ptrprb.obj
 
+$(BUILD)/kbmprb.obj: tests/kbmprb.asm | $(BUILD)
+	$(JWASM) -Zm -c -q -W1 -Fo$@ $<
+
+$(BUILD)/KBMPRB.COM: $(BUILD)/kbmprb.obj
+	cd $(BUILD) && $(JWLINK) format dos com name KBMPRB.COM option quiet option map=KBMPRB.MAP file kbmprb.obj
+
 $(BUILD)/bcsprb.obj: tests/bcsprb.asm | $(BUILD)
 	$(JWASM) -Zm -c -q -W1 -Fo$@ $<
 
