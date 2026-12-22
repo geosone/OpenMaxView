@@ -18,13 +18,13 @@ BOOK_FILES = (
     ("OpenMaxView-User.epub", "User.epub"),
 )
 
+# the installation media of tools/mkpkg.py:  the installer and its archive
 REQUIRED_DOS_FILES = (
     "LICENSE.TXT",
-    "MAXVIEW.CFG",
-    "MAXVIEW.EXE",
-    "MAXVTSR.COM",
-    "QUICK.TXT",
+    "MAXVIEW.1",
+    "SETUP.CFG",
     "SETUP.EXE",
+    "SETUP.HLP",
 )
 
 

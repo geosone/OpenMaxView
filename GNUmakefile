@@ -27,7 +27,7 @@ all: $(BUILD)/MAXVTSR.COM $(BUILD)/MAXVIEW.EXE $(BUILD)/MVRUN.EXE $(BUILD)/MAXVA
 	$(BUILD)/MAXVMEM.EXE $(BUILD)/MAXVSET.EXE $(BUILD)/MAXVAUTO.EXE \
 	$(BUILD)/MAXVFILE.EXE $(BUILD)/MAXVANSI.COM $(BUILD)/DVPROBE.EXE \
 	$(BUILD)/MAXVDVP.EXE $(BUILD)/MENU.COM $(BUILD)/HELLO.COM $(BUILD)/MOUSE.COM $(BUILD)/COUNTDN.COM $(BUILD)/SERVE.COM $(BUILD)/ASK.COM $(BUILD)/WORMS.COM $(BUILD)/LAUNCH.COM \
-	$(BUILD)/SETUP.EXE $(BUILD)/MAXVIEW.CFG \
+	$(BUILD)/MAXVIEW.CFG \
 	$(BUILD)/MAXVSET.INI $(BUILD)/MAXVAUTO.DAT $(BUILD)/README.TXT \
 	$(BUILD)/LICENSE.TXT $(addprefix $(BUILD)/,$(DOCFILES))
 
@@ -515,12 +515,6 @@ $(BUILD)/stackprobe.obj: tests/stackprobe.asm | $(BUILD)
 $(BUILD)/STACKPR.COM: $(BUILD)/stackprobe.obj
 	cd $(BUILD) && $(JWLINK) format dos com name STACKPR.COM option quiet option map=STACKPR.MAP file stackprobe.obj
 
-$(BUILD)/setup.obj: src/setup.c | $(BUILD)
-	WATCOM=$(WATCOM) $(WCC) $(DOS_CFLAGS) -fo=$@ $<
-
-$(BUILD)/SETUP.EXE: $(BUILD)/setup.obj
-	cd $(BUILD) && $(JWLINK) format dos name SETUP.EXE option quiet option map=SETUP.MAP option stack=4096 option nofarcalls file setup.obj libpath $(WATCOM)/lib286/dos libpath $(WATCOM)/lib286
-
 $(BUILD)/MAXVIEW.CFG: MAXVIEW.CFG | $(BUILD)
 	cp $< $@
 
@@ -610,19 +604,21 @@ media: installer package
 	python3 tools/mkpkg.py $(BUILD)/OpenMaxView-media $(PACKAGE) $(BUILD)/installer-bin
 	tools/mkmedia.sh $(BUILD)/OpenMaxView-media $(BUILD)/media
 
-package: all
+package: all books
 	rm -rf $(PACKAGE)
 	mkdir -p $(PACKAGE)
-	cp $(BUILD)/SETUP.EXE $(BUILD)/MAXVIEW.EXE $(BUILD)/MAXVTSR.COM \
+	cp $(BUILD)/MAXVIEW.EXE $(BUILD)/MAXVTSR.COM \
 		$(BUILD)/MAXVAPP.EXE $(BUILD)/MAXVMEM.EXE $(BUILD)/MAXVSET.EXE \
 		$(BUILD)/MAXVAUTO.EXE $(BUILD)/MAXVFILE.EXE $(BUILD)/DVPROBE.EXE \
 		$(BUILD)/MAXVDVP.EXE \
 		$(BUILD)/MAXVANSI.COM $(BUILD)/MAXVIEW.CFG \
 		$(BUILD)/MAXVSET.INI $(BUILD)/MAXVAUTO.DAT $(BUILD)/README.TXT \
 		$(BUILD)/LICENSE.TXT $(addprefix $(BUILD)/,$(DOCFILES)) $(PACKAGE)/
+	cp $(BUILD)/books/OpenMaxView-User.pdf $(PACKAGE)/MAXVUSER.PDF
+	cp $(BUILD)/books/OpenMaxView-Developer.html $(PACKAGE)/MAXVDEV.HTM
 
-setup-package: package books
-	python3 tools/build_release.py --package $(PACKAGE) \
+setup-package: media books
+	python3 tools/build_release.py --package $(BUILD)/OpenMaxView-media \
 		--books $(BUILD)/books --output $(RELEASE_DIR) --version $(VERSION)
 
 release-check:
@@ -663,8 +659,8 @@ test: $(BUILD)/test_catalog $(BUILD)/test_settings $(BUILD)/test_autodetect $(BU
 	python3 -m unittest discover -s tests -p 'test_*.py'
 	python3 tools/build_books.py --check
 
+# The installer (installer/) is tested in QEMU:  tests/qemu/setup-inst.sh
 test-dos: all $(BUILD)/MAXSTUB.COM $(BUILD)/ANSIPRB.COM $(BUILD)/HANDLEPR.COM $(BUILD)/OBJPROBE.COM $(BUILD)/MAILPROB.COM $(BUILD)/PRINTPR.COM $(BUILD)/BITPROBE.COM $(BUILD)/SOUNDPR.COM $(BUILD)/STACKPR.COM $(BUILD)/test_dvp
-	rm -rf $(BUILD)/INSTTEST
 	rm -rf $(BUILD)/AUTOTEST
 	rm -rf $(BUILD)/FILETEST
 	rm -f $(BUILD)/AUTOCFG $(BUILD)/AUTOCFG.BAK $(BUILD)/AUTOCFG.NEW
@@ -703,14 +699,6 @@ test-dos: all $(BUILD)/MAXSTUB.COM $(BUILD)/ANSIPRB.COM $(BUILD)/HANDLEPR.COM $(
 		-c 'mount c $(CURDIR)' -c 'c:' -c 'cd build' \
 		-c 'MAXVANSI.COM > ANSI1.TXT' -c 'MAXVANSI.COM > ANSI2.TXT' \
 		-c 'ANSIPRB.COM > ANSIPRB.TXT' -c 'exit' >/dev/null 2>&1
-	env SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy dosbox -noconsole \
-		-c 'mount c $(CURDIR)' -c 'c:' -c 'cd build' \
-		-c 'SETUP.EXE /S /D:C:\BUILD\INSTTEST > INSTALL.TXT' \
-		-c 'echo PRESERVED> C:\BUILD\INSTTEST\MAXVIEW.CFG' \
-		-c 'echo INIKEEP> C:\BUILD\INSTTEST\MAXVSET.INI' \
-		-c 'echo DATKEEP> C:\BUILD\INSTTEST\MAXVAUTO.DAT' \
-		-c 'SETUP.EXE /S /D:C:\BUILD\INSTTEST > INSTALL2.TXT' \
-		-c 'exit' >/dev/null 2>&1
 	env SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy dosbox -noconsole \
 		-c 'mount c $(CURDIR)' -c 'c:' -c 'cd build' \
 		-c 'MAXVDVP.EXE /CHECK TEST.DVP > DVPCHK.TXT' \
@@ -802,7 +790,6 @@ test-dos: all $(BUILD)/MAXSTUB.COM $(BUILD)/ANSIPRB.COM $(BUILD)/HANDLEPR.COM $(
 	rg -q 'ANSI console 1.0 installed' $(BUILD)/ANSI1.TXT
 	rg -q 'already installed' $(BUILD)/ANSI2.TXT
 	rg -q 'MAXVANSI probe passed' $(BUILD)/ANSIPRB.TXT
-	rg -q 'Open MaxView installed' $(BUILD)/INSTALL.TXT
 	rg -q 'valid program' $(BUILD)/CFGCHK.TXT
 	rg -q 'MAXVAPP.EXE' $(BUILD)/CFGLIST.TXT
 	rg -q 'MV_API=0.36' $(BUILD)/MEMSTAT.TXT
@@ -844,44 +831,9 @@ test-dos: all $(BUILD)/MAXSTUB.COM $(BUILD)/ANSIPRB.COM $(BUILD)/HANDLEPR.COM $(
 		-c 'exit' >/dev/null 2>&1
 	rg -q 'file deleted' $(BUILD)/FILEDEL.TXT
 	test ! -f $(BUILD)/FILETEST/COPY.BIN
-	test -f $(BUILD)/INSTTEST/MAXVIEW.EXE
-	test -f $(BUILD)/INSTTEST/MAXVTSR.COM
-	test -f $(BUILD)/INSTTEST/MAXVAPP.EXE
-	test -f $(BUILD)/INSTTEST/MAXVMEM.EXE
-	test -f $(BUILD)/INSTTEST/MAXVSET.EXE
-	test -f $(BUILD)/INSTTEST/MAXVAUTO.EXE
-	test -f $(BUILD)/INSTTEST/MAXVFILE.EXE
-	test -f $(BUILD)/INSTTEST/MAXVANSI.COM
-	test -f $(BUILD)/INSTTEST/MAXVDVP.EXE
-	test -f $(BUILD)/INSTTEST/MAXVIEW.CFG
-	test -f $(BUILD)/INSTTEST/MAXVSET.INI
-	test -f $(BUILD)/INSTTEST/MAXVAUTO.DAT
-	test -f $(BUILD)/INSTTEST/DOCS.TXT
-	test -f $(BUILD)/INSTTEST/USERGUID.TXT
-	test -f $(BUILD)/INSTTEST/TOOLS.TXT
-	test -f $(BUILD)/INSTTEST/CONFIG.TXT
-	test -f $(BUILD)/INSTTEST/BUILDING.TXT
-	test -f $(BUILD)/INSTTEST/TESTING.TXT
-	test -f $(BUILD)/INSTTEST/API.TXT
-	test -f $(BUILD)/INSTTEST/COMPAT.TXT
-	test -f $(BUILD)/INSTTEST/CONFORM.TXT
-	test -f $(BUILD)/INSTTEST/DEVELOP.TXT
-	test -f $(BUILD)/INSTTEST/ROADMAP.TXT
-	test -f $(BUILD)/INSTTEST/REMOTE2.TXT
-	test -f $(BUILD)/INSTTEST/TROUBLE.TXT
-	test -f $(BUILD)/INSTTEST/ARCHITEC.TXT
-	test -f $(BUILD)/INSTTEST/HELP.TXT
-	test -f $(BUILD)/INSTTEST/BBSGUIDE.TXT
-	test -f $(BUILD)/INSTTEST/PROGDEV.TXT
-	test -f $(BUILD)/INSTTEST/QUICK.TXT
-	test -f $(BUILD)/INSTTEST/MAXVIEW.LOG
-	rg -q '^PRESERVED' $(BUILD)/INSTTEST/MAXVIEW.CFG
-	rg -q '^INIKEEP' $(BUILD)/INSTTEST/MAXVSET.INI
-	rg -q '^DATKEEP' $(BUILD)/INSTTEST/MAXVAUTO.DAT
 
 clean:
 	find $(BUILD) -mindepth 1 -maxdepth 1 -type f -delete 2>/dev/null || true
-	rm -rf $(BUILD)/INSTTEST
 	rm -rf $(BUILD)/AUTOTEST
 	rm -rf $(BUILD)/FILETEST
 	rm -rf $(PACKAGE)

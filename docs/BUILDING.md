@@ -36,14 +36,17 @@ make WATCOM=/path/to/watcom MAXROOT=/path/to/386MAX
 compiled for 16-bit small-model DOS with Open Watcom. Assembly sources use
 JWasm's MASM-compatible mode and JWlink creates COM and DOS EXE images.
 
-`make package` rebuilds `build/OpenMaxView/` as installation media. It
-contains the installer, runtime programs, default data files, README and GPL
-license. Build objects, maps and test-only probes are not copied there.
+`make package` rebuilds `build/OpenMaxView/` with the files to install:  the
+runtime programs, default data files, README, the manuals and the GPL
+license.  `make installer` builds the installer (`installer/`), `make media`
+packs the files with `tools/mkpkg.py` into the archive `MAXVIEW.1` and builds
+floppy images, USB image, ISO and ZIP in `build/media/`.  Build objects, maps
+and test-only probes are not copied.
 
 `make setup-package` additionally builds the three documentation books and
 creates a distributable set below `build/releases/<version>/`: a
-deterministic DOS ZIP containing the complete `OpenMaxView/`
-installation-media directory, the
+deterministic DOS ZIP containing the installer files (`SETUP.EXE`, `MAXVIEW.1`, ...) in `OpenMaxView/`
+and the
 developer HTML book, the user PDF and EPUB, plus `SHA256SUMS.txt`. The archive
 name uses the single token in `VERSION`. Set `SOURCE_DATE_EPOCH` when a release
 needs a timestamp other than the deterministic 1980 default.

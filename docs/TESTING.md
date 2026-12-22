@@ -72,7 +72,7 @@ checks:
   area, refusal to restore root with a partially committed table, committed
   table persistence across a root/clone switch, out-of-order release refusal
   and final ordered release;
-* installer completeness and preservation of all three user files;
+* installer (`tests/qemu/setup-inst.sh`, in QEMU with MS-DOS 6.22):  completeness, user files kept on upgrade, `FILES=` and PATH with backups, `ConfigChanges=Save`;
 * catalogue, settings and automatic-detection command modes;
 * duplicate-free automatic application;
 * file list, copy, overwrite, self-copy guard and guarded deletion;

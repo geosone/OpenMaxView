@@ -55,9 +55,7 @@ void unattend_copy (void);
 #include "files.pro"
 #include "misc.pro"
 #include "scrn.pro"
-#include "security.pro"
 #include "pd_sub.pro"
-#include "mxz_adf.pro"
 #endif
 
 extern WORD SVENDOR, VMODEL;
@@ -157,12 +155,8 @@ void main (int argc, char *argv [])
 	// and creates CfgSys chain.
 	parse_config ();		// Parse CONFIG.SYS
 
-	// Open MaxView (GPL): no registration and no serial number.  The
-	// installed programs get the license text instead.
+	// Open MaxView (GPL): no registration, no serial number.
 	*user_number = '\0';
-	security_pattern[0] = 0x01;	// # lines in message
-	strcpy (&security_pattern[1], "GNU General Public License version 3\r\n");
-	encrypt (security_pattern, SECURITY_LEN);
 	fUpdate = NO;
 
 	do_cpyrght ();			// Display the Copyright message

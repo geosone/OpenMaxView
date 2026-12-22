@@ -137,11 +137,11 @@ context another layer left active. This coordinator is linked into the DOS
 launcher and host-tested through an injected backend, but is not used for DOS
 `EXEC` until the register-entry and private-memory-map layer is complete.
 
-`SETUP.EXE` installs the runnable files from one directory into a chosen DOS
-directory.  Its workflow and screen vocabulary follow Open 386MAX's
-GPL-licensed INSTALL/QUILIB code, while omitting 386MAX-specific archive,
-registration and CONFIG.SYS handling.  `/S /D:path` provides a testable
-unattended path, and upgrades preserve the user's catalogue and global
+`SETUP.EXE` is the installer of `installer/`, a fork of Open 386MAX's
+GPL-licensed SETUPDOS (QUILIB dialogs, help, archive extraction, CONFIG.SYS /
+AUTOEXEC.BAT editing with backups) without its registration and
+memory-manager code.  It installs the archive `MAXVIEW.1`, answers
+`SETUP.INF` unattended, and upgrades preserve the user's catalogue and global
 preferences.
 
 `MAXVAPP.EXE` owns interactive program-catalogue maintenance.  It provides the

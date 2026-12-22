@@ -59,7 +59,6 @@
 #include "misc.pro"
 #include "files.pro"
 #include "install.pro"
-#include "serialno.pro"
 #include "pd_sub.pro"
 #endif
 
@@ -1597,117 +1596,6 @@ void strcmprss (char *psz)
   } // Not end of string
 
 } // strcmprss()
-
-//***************************** GET_USERINFO ***********************************
-void	 get_userinfo ( void )
-{
-	char name[45];
-	char company[45];
-	char number[(3+1+4+1+5)+1];
-	DIALOGEDIT edits[3];
-	WORD PrevDlgFlags;
-
-	do_intmsg(MsgGetReg);
-
-	*name = '\0';
-	edits[0] = RegisterEdit;
-	edits[0].editText = name;
-	edits[0].editLen = sizeof(name)-1;
-
-	*company = '\0';
-	edits[1] = CompanyEdit;
-	edits[1].editText = company;
-	edits[1].editLen = sizeof(company)-1;
-
-	*number = '\0';
-	edits[2] = SerialEdit;
-	edits[2].editText = number;
-	edits[2].editLen = sizeof(number)-1;
-
-	if (ScreenType == SCREEN_MONO) {
-		/* ..to cover the []'s */
-		edits[2].editWin.ncols += 2;
-	}
-
-	// Let 'em press ENTER after all but the last edit field
-	// This also tells us to start with the first edit field highlighted
-	set_tabconvert (1);
-
-	// Don't advance to next field when they fill it up
-	PrevDlgFlags = set_dlgflags (DLGF_NOFILL);
-
-	for (;;) {
-		dialog(&NormalDialog,
-			TitleAction,
-			MsgUserinfo,
-			HELP_USERINFO,
-			edits,
-			sizeof(edits)/sizeof(edits[0]));
-
-		/* Make sure values are null terminated */
-		name [sizeof(name)-1] = '\0';
-		company [sizeof (company) - 1] = '\0';
-		number [sizeof (number) - 1] = '\0';
-		strcmprss (number);
-
-		if ( strlen(name) < 1) {
-			do_error(MsgBlankWarn,0,FALSE);
-			continue;
-		} // End IF
-
-		if (decode_serialno ( (unsigned char *) number ) == NULL ||
-		      strlen(number) != 12 ||
-		      strncmp(number, "0000000000", 10) == 0 ) {
-			int badoff, badlen;
-			char *psz;
-
-			do_error(MsgBadNumber,0,FALSE);
-			set_tabconvert (3); // Start with the third field
-
-			// Find the offending character(s) and highlight 'em
-			for (badoff = -1, psz = number; *psz; psz++)
-			  if (badoff < 0) {
-
-			    if (!(isspace (*psz) || isdigit (*psz))) {
-				badoff = (int) (psz - number);
-				badlen = 1;
-			     } // Found initial bad character
-
-			  } // Check for bad character
-			  else {
-
-			    if (isspace (*psz) || isdigit (*psz))
-				break;
-			    else
-				badlen++;
-
-			  } // Check for end of bad character(s)
-
-			if (badoff >= 0) set_edithigh (badoff, badlen);
-
-			continue;
-		} // End IF
-		else set_tabconvert (1);
-
-		/* We made it... */
-		strcpy(user_name,name);
-		strcpy(user_company,company);
-		strcpy(user_number,number);
-
-		/* Now give 'em a chance to back out */
-		do_textarg (1, name);
-		do_textarg (2, company);
-		do_textarg (3, number);
-		if (do_yesno (MsgConfirm, HELP_USERINFO) == RESP_YES) break;
-
-	} // for ()
-
-	set_dlgflags (PrevDlgFlags);
-
-	// Restore normal edit key handling (ENTER == OK, usually)
-	set_tabconvert (0);
-
-} // End get_userinfo
 
 //***************************** DO_SNAPSHOT ***********************************
 void  do_snapshot ( void )

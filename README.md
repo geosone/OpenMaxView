@@ -35,7 +35,8 @@ This first runnable milestone provides:
   copying, renaming, directory creation and confirmed deletion;
 * `MAXVANSI.COM`, a compact resident ANSI console for foreground DOS output;
 * `MAXVDVP.EXE`, a validated DESQview `.DVP` inspector and catalogue importer;
-* `SETUP.EXE`, a QUILIB-style interactive and unattended DOS installer;
+* `SETUP.EXE`, the installer (fork of Open 386MAX's SETUPDOS) with its own
+  media, compressed archive and CONFIG.SYS / AUTOEXEC.BAT entries;
 * a plain-text, versioned program-description format (`MAXVIEW.CFG`) which
   retains advanced DVP process profiles without claiming they are enforced;
 * a read-only host tool for inventorying Quarterdeck QIP installation media;
@@ -84,11 +85,12 @@ make test
 make test-dos
 ```
 
-The DOS binaries are written to `build/`. `make package` creates the clean
-installation-media directory `build/OpenMaxView/` containing:
+The DOS binaries are written to `build/`. `make package` creates the
+directory `build/OpenMaxView/` with the files to install, `make media` the
+installation media from it (see below):
 
 ```text
-SETUP.EXE       MAXVIEW.EXE     MAXVTSR.COM
+MAXVIEW.EXE     MAXVTSR.COM
 MAXVAPP.EXE     MAXVMEM.EXE     MAXVSET.EXE
 MAXVAUTO.EXE    MAXVAUTO.DAT    DVPROBE.EXE
 MAXVFILE.EXE    MAXVIEW.CFG     MAXVSET.INI
@@ -101,6 +103,7 @@ REMOTE2.TXT
 TROUBLE.TXT     ARCHITEC.TXT    HELP.TXT
 BBSGUIDE.TXT    PROGDEV.TXT
 QUICK.TXT
+MAXVUSER.PDF    MAXVDEV.HTM     (the manuals)
 ```
 
 Run `MAXVIEW`.  The launcher installs `MAXVTSR.COM` automatically when it is
@@ -108,21 +111,22 @@ available in the current directory or on `PATH`.
 
 ## DOS installation
 
-Copy the complete contents of `build/OpenMaxView/` to installation media and
-run:
+`make media` builds the installation media in `build/media/`:  1.44 MB floppy
+images (`open-maxview-<ver>-disk1.img`), a USB stick image, an ISO and a ZIP.
+They hold `SETUP.EXE`, its help `SETUP.HLP`, `SETUP.CFG`, `LICENSE.TXT` and the
+compressed archive `MAXVIEW.1` with the programs, the documentation and the
+manuals.  From DOS run:
 
 ```text
 SETUP
 ```
 
-The default destination is `C:\MAXVIEW`.  Setup checks all required source
-files before changing the destination and preserves existing `MAXVIEW.CFG`,
-`MAXVSET.INI` and `MAXVAUTO.DAT` files during upgrades.  Automated
-installations use:
-
-```text
-SETUP /S /D:C:\MAXVIEW
-```
+The default destination is `C:\MAXVIEW`.  Setup extracts the archive, keeps
+existing `MAXVIEW.CFG`, `MAXVSET.INI` and `MAXVAUTO.DAT` files during
+upgrades, raises `FILES=` to 40 in CONFIG.SYS and adds the directory to PATH
+in AUTOEXEC.BAT; it shows these changes first and saves the old files.  An
+unattended installation reads `SETUP.INF` (`[Setup]`, `Unattended=1`,
+`Directory=C:\MAXVIEW`, optionally `ConfigChanges=Save`).
 
 The workflow and visual design are adapted from the GPL-licensed Open 386MAX
 DOS installer, which is also the base of the new installer in `installer/`

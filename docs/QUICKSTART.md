@@ -6,21 +6,19 @@ program at a time; concurrent virtual DOS tasks are a 1.x target.
 
 ## 1. Install
 
-Copy the complete `OpenMaxView` package directory to DOS media, change to that
-directory and run:
+Put the installation media (floppy disk, USB stick, CD or the files of the ZIP;
+`make media` builds them) in the PC, change to that drive or directory and run:
 
 ```text
 SETUP
 ```
 
-Accept `C:\MAXVIEW` or enter another destination. For an unattended install:
-
-```text
-SETUP /S /D:C:\MAXVIEW
-```
-
-Setup checks its source files before copying and preserves an existing
-catalogue, settings file and detection database during an upgrade.
+Accept `C:\MAXVIEW` or enter another destination. Setup shows the changes it
+wants to make to CONFIG.SYS (`FILES=40`) and AUTOEXEC.BAT (the PATH) and saves
+the old files.  An unattended install reads `SETUP.INF` (`[Setup]`,
+`Unattended=1`, `Directory=C:\MAXVIEW`, optionally `ConfigChanges=Save`).
+An upgrade preserves the catalogue, the settings file and the detection
+database.  The manuals are installed as `MAXVUSER.PDF` and `MAXVDEV.HTM`.
 
 ## 2. Start
 

@@ -48,8 +48,6 @@
 #include "install.pro"
 #include "misc.pro"
 #include "scrn.pro"
-#include "security.pro"
-#include "serialno.pro"
 #include "pd_sub.pro"
 #endif
 

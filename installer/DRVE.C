@@ -48,8 +48,6 @@
 #include "misc.pro"
 #include "pd_sub.pro"
 #include "scrn.pro"
-#include "security.pro"
-#include "serialno.pro"
 #endif
 
 // Local data

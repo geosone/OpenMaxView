@@ -2,15 +2,28 @@
 
 ## SETUP.EXE
 
-Interactive installer. The default target is `C:\MAXVIEW`.
+Installer (forked from Open 386MAX's SETUPDOS, see `installer/README.md`).
+The default target is `C:\MAXVIEW`.  It extracts the compressed archive
+`MAXVIEW.1` from its own directory, sets `FILES=40` in CONFIG.SYS and adds
+the program directory to PATH in AUTOEXEC.BAT; both changes are shown first
+and the old files are saved (`*.SAV`, `PREINST.BAT`).  Existing `MAXVIEW.CFG`,
+`MAXVSET.INI` and `MAXVAUTO.DAT` are kept during upgrades.
 
 ```text
-SETUP [/S] [/D:directory]
+SETUP
 ```
 
-`/S` selects unattended operation. `/D:` chooses the target. `/D=` and
-hyphenated `-S` are also accepted. Existing user configuration files are
-preserved during upgrades.
+An unattended installation reads `SETUP.INF` from the installer directory:
+
+```text
+[Setup]
+Unattended=1
+Directory=C:\MAXVIEW
+ConfigChanges=Save
+```
+
+`ConfigChanges=Save` leaves CONFIG.SYS and AUTOEXEC.BAT alone and writes the
+changes to `CONFIG.ADD` / `AUTOEXEC.ADD` in the program directory.
 
 ## MAXVIEW.EXE
 

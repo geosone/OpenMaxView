@@ -101,6 +101,10 @@ Performance, Swapping, Video and Window Positions):
 | `SCRIPT_KEYS` | 1024 | Learn:  the keys of one script at most (64-1024; more typed while learning go to the program only).  All scripts share 4096 keys.  DESQview's Memory for learning scripts (1024 bytes, about 950 plain keys) |
 | `LEARN_QUOTE` | `` ` `` | Learn's quoting character:  the program does not get it, its next key goes to the program instead of a script on that key; typed twice, the character itself (as DESQview's). Blank:  none. Only with `LEARN=YES`. |
 | `SHIFT_STATES` | YES | Each window its own Caps, Num, Scroll Lock and Insert (DESQview's Maintain separate shift states, default Y); a new window starts with those at MAXVIEW's start. NO:  one set for all. |
+| `DESQ_KEY` | A | The key that opens MaxView's menu when pressed and released alone:  `A` Alt, `C` Ctrl, `0` none (Ctrl+Alt+0 still works).  DESQview's Setup system key "DESQ". |
+| `LEARN_KEY` | A | The key that, with Shift, opens Learn:  `A` Alt, `C` Ctrl, `0` none. |
+| `REBOOT_WINDOW` | DEEDE | Reboot Window, five letters as in DESQview's Setup:  the key (`D` Del, `0` none), the part of the keyboard (`E` either, `K` keypad), then the states of Alt, Shift and Ctrl (`N` neither, `E` either, `L` left, `R` right, `B` both, `D` don't care).  The default is Ctrl+Alt+Del. |
+| `REBOOT_SYSTEM` | DKNLE | Reboot System, the same letters:  the default is the keypad's Del with the left Shift and Ctrl, no Alt. |
 | `LEARN` | YES | NO:  Shift+Alt does not open Learn (scripts already learned still play). |
 | `MOUSE` | YES | NO:  DESQview programs' pointer objects and select fields get no mouse (MAXVTSR). |
 | `LEFT_HANDED` | NO | YES:  for them the buttons are swapped (the right one is the left). Programs using INT 33h themselves are not changed. |

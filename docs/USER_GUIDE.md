@@ -56,13 +56,15 @@ own, with its own conventional memory, screen and keyboard, while the
 others go on in the background. A started program gets the full screen.
 
 * **Alt** pressed and released alone brings up MaxView's menu over the
-  windows (below), as DESQview's key does; **Ctrl+Alt+0** does the same. Once all
+  windows (below), as DESQview's key does (MAXVSET's Keyboard page can make it
+  Ctrl or turn it off, and the same for Learn's key); **Ctrl+Alt+0** does the same. Once all
   programs have ended, the launcher comes back.
 * **Ctrl+Alt+1** to **Ctrl+Alt+7** switch directly to task 1 to 7.
 * **Ctrl+Alt+Del** closes the window with the keys at once (DESQview's Reboot
   Window), even at a DOS prompt; the other windows run on and the PC does
   not restart.  Ctrl+Alt+left Shift+Del on the keypad restarts the PC
-  (DESQview's Reboot System).
+  (DESQview's Reboot System).  Both key combinations can be changed on
+  MAXVSET's Keyboard page.
 * **T** in the launcher lists the running programs: Enter switches to one,
   **C** closes it (DOS ends it as if it had exited).
 * A program that ends gives the screen back to the launcher, which shows
@@ -167,7 +169,7 @@ launcher's own options) and, as in DESQview's Advanced Setup, Auto Dialer
 default; on:  the program in front shows its black and grey as its window
 number's text and background colours, windows 1-4 and then again, as
 DESQview shows a window), Keyboard (Learn
-on or off, its quoting character:  `` ` `` before a key gives the key to the
+on or off, its key, the DESQ key, Reboot Window and Reboot System, its quoting character:  `` ` `` before a key gives the key to the
 program rather than to its script, `` ` `` twice types it; separate shift
 states:  each window its own Caps, Num and Scroll Lock), Mouse (on or off, left-handed), Performance (foreground and
 background ticks; Manage printer contention:  a window printing waits while
