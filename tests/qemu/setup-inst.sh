@@ -28,6 +28,10 @@ files={
 for name,s in files.items(): (p/name).write_bytes(s.replace('\n','\r\n').encode('ascii'))
 PY
 mcopy -o -i "$P" "$OUT/stage/SETUP.INF" ::/INSTALL/
+if [ -n "${UPGRADE:-}" ]; then      # earlier installation with changed settings
+    printf 'MY-SETTINGS=1\r\n' > "$OUT/stage/MAXVIEW.CFG"
+    mmd -i "$P" ::/MAXVIEW; mcopy -o -i "$P" "$OUT/stage/MAXVIEW.CFG" ::/MAXVIEW/
+fi
 mcopy -o -i "$P" "$OUT/stage/CONFIG.SYS" "$OUT/stage/AUTOEXEC.BAT" ::/
 ACCEL=${ACCEL:--accel tcg} TESTDIR="$OUT/run" KEEP=1 KEEPCFG=1 \
     STEPS="${STEPS:-sleep:10 text:s1 wait:SETUP-END:240 text:end}" \
@@ -45,9 +49,15 @@ got={l.split()[0]+('.'+l.split()[1] if len(l.split())>1 and not l.split()[1].sta
 need={p.name.upper() for p in pkg.iterdir() if p.name.upper()!='SETUP.EXE'}
 miss=sorted(n for n in need if n not in got and n.replace('.','') not in {g.replace('.','') for g in got})
 assert not miss,('missing',miss)
-for n in ('MAXVIEW.EXE','MAXVTSR.COM','MAXVIEW.CFG'):
+import os
+up=bool(os.environ.get('UPGRADE'))
+for n in ('MAXVIEW.EXE','MAXVTSR.COM')+(() if up else ('MAXVIEW.CFG',)):
     r=subprocess.run(['mtype','-i',R,'::/MAXVIEW/'+n],capture_output=True)
     assert r.stdout==(pkg/n).read_bytes(),n+' differs'
+if up:
+    r=subprocess.run(['mtype','-i',R,'::/MAXVIEW/MAXVIEW.CFG'],capture_output=True)
+    assert r.stdout==b'MY-SETTINGS=1\r\n',('user settings lost',r.stdout[:40])
+    print('PASS: MAXVIEW.CFG of the user kept')
 a=(out/'AUTOEXEC.BAT').read_text().splitlines(); c=(out/'CONFIG.SYS').read_text().splitlines()
 paths=[l for l in a if 'MAXVIEW' in l.upper() and 'path' in l.lower()]
 files=[l for l in c if l.upper().startswith('FILES')]

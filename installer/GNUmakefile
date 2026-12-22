@@ -25,3 +25,13 @@ PROS := DRVE.PRO FILES.PRO INPRINT.PRO INSTALL.PRO MISC.PRO SCRN.PRO \
 	SECURITY.PRO SERIALNO.PRO MXZ_ADF.PRO EXPLODE.PRO INS_ADF.PRO
 
 include $(MAXROOT)/linux/mk/dos.mk
+
+# Help file SETUP.HLP: QuickHelp database from the RTF sources in help/,
+# built with Open 386MAX's qhelp.py (as DOSHELP does for SETUPDOS).
+HELPSRC := help/IN_H_HLP.RUS:69 help/IN_S_HLP.RUS:33 help/IN_M_HLP.RUS:52 \
+           help/IN_L_HLP.RUS:69 help/IN_Q_HLP.RUS:19
+$(BINDIR)/SETUP.HLP: $(foreach s,$(HELPSRC),$(firstword $(subst :, ,$(s)))) help/HMAKEL.C
+	mkdir -p $(BINDIR)
+	python3 $(MAXROOT)/linux/tools/qhelp.py build $@ help/HMAKEL.C $(HELPSRC)
+
+all: $(BINDIR)/SETUP.HLP

@@ -64,6 +64,30 @@ extern WORD SVENDOR, VMODEL;
 
 #pragma optimize("leg",off)
 
+/* Files the user changes (the archive holds the defaults):  before the
+ * extraction they are copied to MAXVIEW.__1 etc., afterwards put back over the
+ * defaults, so that an upgrade does not lose the settings. */
+static const char *UserFiles[] = { "MAXVIEW.CFG", "MAXVSET.INI", "MAXVAUTO.DAT", NULL };
+static const char *KeptNames[] = { "MAXVIEW.__1", "MAXVSET.__2", "MAXVAUTO.__3" };
+
+static void keep_user_files (int save)
+{
+	char from[MAXPATH+1], to[MAXPATH+1];
+	int i;
+
+	for (i = 0; UserFiles[i]; i++) {
+		sprintf (from, "%s%s", dest_subdir, UserFiles[i]);
+		sprintf (to, "%s%s", dest_subdir, KeptNames[i]);
+		if (save) {
+			if (!access (from, 0))	copy_file (from, to);
+		} else if (!access (to, 0)) {
+			copy_file (to, from);
+			remove (to);
+		}
+	}
+}
+
+
 void main (int argc, char *argv [])
 {
 	int config_act;
@@ -186,8 +210,11 @@ void main (int argc, char *argv [])
 		// in the destination directory.
 		copy_one_file( OEM_INST, OEM_CHKFILE );
 
+		// Settings of the user live in these files; an upgrade keeps them
+		keep_user_files (TRUE);
 		do_extract (1, "", MAX_ARCATTR, dest_subdir);
 					// Unzip the distribution files
+		keep_user_files (FALSE);
 
 		do_delete(DeleteList);
 		disableButton(KEY_F1,FALSE);
