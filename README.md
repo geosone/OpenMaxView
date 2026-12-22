@@ -125,8 +125,9 @@ SETUP /S /D:C:\MAXVIEW
 ```
 
 The workflow and visual design are adapted from the GPL-licensed Open 386MAX
-DOS installer, without its registration, compressed-media, CONFIG.SYS or
-memory-manager-specific code.
+DOS installer, which is also the base of the new installer in `installer/`
+(own media, compressed archive, CONFIG.SYS / AUTOEXEC.BAT entries; see
+`installer/README.md`).
 
 For the eventual 386 backend, boot DOS with the `9x` branch of Open 386MAX.
 Version 0.8 validates its private ABI and reports the root-context status.  It

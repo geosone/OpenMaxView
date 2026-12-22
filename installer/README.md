@@ -9,6 +9,19 @@ archive `MAXVIEW.1`, the texts, and everything that only concerns 386MAX is
 removed.  The libraries (QUILIB, HELPENG, VERLIB) and the build rules stay in
 the Open 386MAX tree (`MAXROOT`, as for the other DOS programs here).
 
-    make installer        # build/installer-bin/SETUPDOS.EXE
+    make installer        # build/installer-bin/SETUP.EXE, SETUP.HLP
+    make media            # + MAXVIEW.1 archive, floppy/USB/ISO/ZIP images
 
-Step 1 (this commit):  the copy builds here, byte for byte the same program.
+State:  the flow is Open MaxView's (copyright, destination, copy `SETUP.EXE`
+and help, extract `MAXVIEW.1`, keep the user's `MAXVIEW.CFG`, `MAXVSET.INI`
+and `MAXVAUTO.DAT` on an upgrade, `FILES=40` in CONFIG.SYS and the PATH line
+in AUTOEXEC.BAT shown as changes with backups).  `SETUP.INF` answers it
+unattended (`[Setup] Unattended=1`, `Directory=`, `ConfigChanges=Save`).
+`tools/mkpkg.py` builds the archive (with `tools/qpack.py` from Open 386MAX),
+`tools/mkmedia.sh` the media; `tests/qemu/setup-inst.sh` tests it in QEMU
+(`UPGRADE=1`, `CHANGES=save`).  The help texts are in `help/` (RTF sources
+of Open 386MAX, shortened and reworded).
+
+Still to do:  remove the modules that only concern 386MAX (serial number,
+security, ...), and let `make package` / the release ZIP use this installer
+instead of `src/setup.c`.

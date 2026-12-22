@@ -21,7 +21,7 @@ DOS_CFLAGS := -bt=dos -ms -0 -os -s -zq -zm -w4 -i=include -i=$(WATCOM)/h
 # multitasking needs a 386 anyway)
 MV_CFLAGS := $(subst -0,-2,$(DOS_CFLAGS))
 
-.PHONY: installer all package setup-package release-check test test-dos books book-html book-pdf book-epub clean
+.PHONY: installer media all package setup-package release-check test test-dos books book-html book-pdf book-epub clean
 
 all: $(BUILD)/MAXVTSR.COM $(BUILD)/MAXVIEW.EXE $(BUILD)/MVRUN.EXE $(BUILD)/MAXVAPP.EXE \
 	$(BUILD)/MAXVMEM.EXE $(BUILD)/MAXVSET.EXE $(BUILD)/MAXVAUTO.EXE \
@@ -604,6 +604,11 @@ book-epub:
 # the installer forked from Open 386MAX's SETUPDOS (installer/README.md)
 installer:
 	$(MAKE) -C installer MAXROOT=$(MAXROOT) OUT=$(abspath $(BUILD))/installer BINDIR=$(abspath $(BUILD))/installer-bin
+
+# installation media (floppy images, USB, ISO, ZIP) of the forked installer
+media: installer package
+	python3 tools/mkpkg.py $(BUILD)/OpenMaxView-media $(PACKAGE) $(BUILD)/installer-bin
+	tools/mkmedia.sh $(BUILD)/OpenMaxView-media $(BUILD)/media
 
 package: all
 	rm -rf $(PACKAGE)
