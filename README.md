@@ -108,11 +108,6 @@ available in the current directory or on `PATH`.
 
 ## DOS installation
 
-With Open 386MAX 9.x the installer `SETUPDOS` installs it too:  the media of
-Open 386MAX hold this package in `INSTALL\MAXVIEW` (and as a floppy of its
-own), SETUPDOS offers it, unattended with `MaxView=1` in the `[386MAX]` section
-of `SETUP.INF`.  Your own `MAXVIEW.CFG`, `MAXVSET.INI` and `MAXVAUTO.DAT` stay.
-
 Copy the complete contents of `build/OpenMaxView/` to installation media and
 run:
 
