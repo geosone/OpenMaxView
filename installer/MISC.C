@@ -652,6 +652,7 @@ void writefiles (void)
   } // for all lines in CONFIG.SYS
   fclose (f);
 
+  if (*pro_dpfne) {	// 386MAX's profile; Open MaxView has none
   pF = get_filedelta (pro_dpfne);
   (void) get_outname (pF);
   f = cfopen (pF->pszOutput, "w", 1);
@@ -663,6 +664,7 @@ void writefiles (void)
 	  free (m);
   } // for all lines in MAX.PRO
   fclose (f);
+  } // profile
 
   // As long as we're freeing things up, let's lose INSTALL.CFG
 

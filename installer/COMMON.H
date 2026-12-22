@@ -100,19 +100,19 @@ typedef struct tagFileDelta {
 #define STACKER 	// Enable compressed drive support
 
 #define     PROGNAME	"SETUP"         // Windows Program name
-#define     DOSNAME	"SETUPDOS"      // DOS Program name
-#define     OEM_INST	"SETUP.EXE"     // Windows Installation program
+#define     DOSNAME	"SETUP"         // DOS Program name
+#define     OEM_INST	"SETUP.EXE"     // Installation program
 #define     OEM_INSTOVL "SETUPDOS.OVL"  // DOS Installation program
 
 /// #if !REDUIT
-#define MAX_PRODNAME	"Open 386MAX"  // Product name
-#define MAX_PRODFILE	"386MAX"        // Product file name w/o extension
-#define MAX_FILENAME	"386MAX.SYS"    // Filename to install in CONFIG.SYS
+#define MAX_PRODNAME	"Open MaxView"  // Product name
+#define MAX_PRODFILE	"MAXVIEW"       // Product file name w/o extension
+#define MAX_FILENAME	"MAXVIEW.EXE"   // Program of the PATH check
 #define MAX_OLDNAME	"BlueMAX.SYS"   // Filename to install in CONFIG.SYS
-#define MAX_PRODDIR	"QMAX"          // Initial choice for directory name
+#define MAX_PRODDIR	"MAXVIEW"        // Initial choice for directory name
 #define MAX_INIDIR	"C:\\" MAX_PRODDIR // Initial choice for destin dir
 #define MAX_ARCATTR	1		// Attribute mask for archive extraction
-#define MAX_README	"README"        // README file for 386Max
+#define MAX_README	"README"        // README file
 /// #endif
 
 /// #if REDUIT
@@ -169,7 +169,7 @@ typedef struct tagFileDelta {
 #define NO	 0
 #define SECURITY_CHK 2
 
-#define INSTALL_CFG	"SETUPDOS.CFG"  // Name of INSTALL.CFG
+#define INSTALL_CFG	"SETUP.CFG"     // Name of INSTALL.CFG
 #define MAXIMIZE_CFG	"MAXIMIZE.CFG"  // Name of MAXIMIZE.CFG
 
 // 386Cache names

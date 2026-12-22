@@ -1007,196 +1007,51 @@ static int fix_dos_line(const char *windir)
 }
 
 //**************************** EDIT_CONFIG ************************************
+/* Open MaxView needs a FILES= of 40 or more in CONFIG.SYS (the DOS
+ * programs of all windows and MaxView's own files share the table).  A
+ * FILES= below that is raised, a missing one added to the active section. */
+#define FILES_WANTED	40
+static CFGTEXT *FilesLine;
+
+static int find_files_line (CFGTEXT *p)
+{
+  if (!FilesLine && !stricmp (keyword_part (p), "files")) FilesLine = p;
+
+  // The last line of the active section (or of CONFIG.SYS) is where a
+  // missing FILES= goes
+  if (!MultiBoot || p->Owner == ActiveOwner || !LastLine) LastLine = p;
+
+  return (0);
+
+} // find_files_line ()
+
 void	 edit_config ( void )
 {
-char	 dest_config[128],
-	 *buffer = NULL;
-WORD	 extmax;
-CFGTEXT *n, *p, *inspoint;
+  CFGTEXT *n;
+  char	*parg;
+  char	buffer[32];
 
-	 buffer = get_mem ( 256 );
+  do_backslash ( dest_subdir );
 
-// Ensure destination directory ends with backslash
-	 do_backslash ( dest_subdir );
+  FilesLine = LastLine = NULL;
+  (void) walk_cfg (CfgSys, find_files_line);
 
-// If the user specified a MultiConfig section that doesn't exist,
-// make sure it appears at the end.
-	if (MultiBoot) {
-	  for (inspoint = CfgSys; inspoint && inspoint->Owner != ActiveOwner;
-			inspoint = inspoint->next) LastLine = inspoint;
-	  if (!inspoint) {
-		inspoint = get_mem (sizeof(CFGTEXT));
-		inspoint->prev = LastLine;
-		LastLine->next = inspoint;
-		sprintf (dest_config, "\n[%s]\n", MultiBoot);
-		inspoint->text = str_mem (dest_config);
-		inspoint->Owner = ActiveOwner;
-	  } // No section found; create one
-	} // MultiBoot
-
-// Create a form of dest_subdir which we can use in all CONFIG.SYS references
-	 strcpy (dest_config, dest_subdir);
-#ifdef STACKER
-	 if (SwappedDrive > 0 && MaxConfig) dest_config[0] = MaxConfig;
-#endif
-
-// Read INSTALL.CFG into memory.  We might have read it directly from the
-// floppy.  If we didn't, read it from the destination directory now.
-	 if (!cfg) read_cfg (FALSE);
-
-// Look for a 386MAX.sys line in CONFIG.SYS.  Also find a line we can
-// insert ourselves before.  We'll also replace STACKS=n with STACKS=0,0
-// (We've already ensured they're not in a common or include area).
-	MAXLine = InsertLine = NULL;
-	(void) walk_cfg (CfgSys, edit_config_sub);
-
-// Initialize buffer with the appropriate DEVICE= line
-//  to be placed in CONFIG.SYS if none found.
-	if (!MAXLine) {
-
-	  sprintf ( buffer, "Device=%s%s pro=%s%s.PRO\n",
-			dest_config, OEM_FileName, dest_config, OEM_ProdFile);
-	  strlwr ( &buffer[1] );  // Convert to lowercase all but the first char
-	  n = get_mem (sizeof (CFGTEXT));
-	  n->text = str_mem (buffer);
-//	  n->next = NULL;
-	  if (InsertLine) {
-		p = InsertLine->prev;
-		n->prev = p;
-		n->next = InsertLine;
-		InsertLine->prev = n;
-		if (p) p->next = n;
-		else CfgSys = n;
-	  } // Put new MAX line in before InsertLine
-	  else {
-		// Note that we may be appending to a MultiConfig section,
-		// in which case LastLine isn't the last line in CONFIG.SYS;
-		// it's the last line in the section.
-		n->next = LastLine->next;
-		if (n->next) n->next->prev = n;
-		LastLine->next = n;
-		n->prev = LastLine;
-		LastLine = n;
-	  } // No InsertLine defined; add to the end of CONFIG.SYS or section
-	  edit_config_sub (n);	// Parse profile
-	} // No MAX line found
-	else	FreshInstall = FALSE; // MAX was already installed
-
-	// Make sure we have Stacks=0,0
-	if (!StacksLine) {
-	  StacksLine = str_mem ("Stacks=0,0\n");
-	  n = get_mem (sizeof (CFGTEXT));
-	  n->text = StacksLine;
-	  // Get an insertion point after the first header for our section
-	  for (inspoint = CfgSys; inspoint && inspoint->Owner != ActiveOwner;
-			inspoint = inspoint->next) LastLine = inspoint;
-	  if (inspoint) {
-		p = inspoint->next;
-		n->prev = inspoint;
-		n->next = p;
-		inspoint->next = n;
-		if (p) p->prev = n;
-		else CfgSys = n;
-	  } // found an insertion point
-	  else {
-		n->next = LastLine->next;
-		if (n->next) n->next->prev = n;
-		LastLine->next = n;
-		n->prev = LastLine;
-		LastLine = n;
-	  } // Add to end
-	} // Didn't find a Stacks statement
-
-	// DOS=HIGH without UMB (see fix_dos_line)
-	{
-	  char windir[128];
-
-	  if (!locate_winfles (windir)) sprintf (windir, "%c:\\WINDOWS", boot_drive);
-	  (void) fix_dos_line (windir);
-	}
-
-	// Set global flags if SMARTDRV found
-	(void) walk_cfg (CfgSys, chk_smartdrv_sub);
-
-	// Delete the first XBIOS.SYS driver we find
-	(void) walk_cfg (CfgSys, remove_xbios);
-
-#if MOVEM
-	  if (MoveUMB) {	// Found an XMS driver before Move'em
-	    if (!find_pro ("UMB", NULL, NULL))
-		add2maxpro (ActiveOwner, "UMB%s", ProMoveUMB);
-	  } // Move'em has XMS
-#else // Normal MAX/BlueMAX install
-	   // If the maximum of extsize() and extcmos() is < 512,
-	   // insert NODPMI
-	   if (!find_pro (NODPMI, NULL, NULL)) {
-	     if (	(extmax = max (extsize(), extcmos())) < 512 &&
-			!find_pro (NODPMI, NULL, NULL)) {
-		add2maxpro (ActiveOwner, ProNoDPMI, extmax);
-	     } // less than 512K extended memory; disable DPMI services
-	     else {
-		if (!find_pro (SWAPFILE, NULL, NULL)) check_swapfile ();
-	     } // DPMI services enabled; put in SWAPFILE keyword
-	   } // DPMI services not already disabled
-
-	   // If a version of MAX prior to the current release is
-	   // installed, put an IGNOREFLEXFRAME in the profile so
-	   // they won't get FLEXed on the first reboot in Maximize.
-	   // If they don't run MAXIMIZE... well, we warned 'em.
-	   // They can still get in trouble if they ran INSTALL
-	   // without MAX in the system (i.e. they held down the
-	   // Alt key).
-	   if (MAXPRES() && ISPREVIOUS (MAXINFOVER)) {
-		add2maxpro (ActiveOwner, ProIgnoreFlex);
-	   } // Previous MAX version
-
-	if (NewMachine) {
-	  PROTEXT *proline;
-
-	  while ((proline = find_pro (UseRam[0], NULL, NULL)) ||
-		 (proline = find_pro (VGASWAP, NULL, NULL))) {
-	    if (proline->prev) proline->prev->next = proline->next;
-	    else MaxPro = proline->next;
-	    if (proline->next) proline->next->prev = proline->prev;
-	    my_free (proline->text);
-	    my_free (proline);
-	  } // Clobber all USE and VGASWAP statements
-
-	  // Kill NOROMSRCH and NOVGASWAP
-	  edit_maxcfg ("NOVGASWAP", NULL, FALSE);
-	  edit_maxcfg ("NOROMSRCH", NULL, FALSE);
-
-	} // NewMachine; comment out all USE= statements and VGASWAP
-	  // Note that Maximize will clobber all RAM= statements.
-#endif // IF/ELSE MOVEM
-
-	// If another memory manager line was found, add it to the
-	// profile as a comment.  It should already have a trailing LF.
-	if (OldMMLine) {
-		PROTEXT *p, *n;
-
-		if (p = find_comment (ProOldMMLine, 20)) {
-
-		  n = get_mem (sizeof (PROTEXT));
-		  n->text = get_mem (strlen (OldMMLine) + 2);
-		  sprintf (n->text, "; %s", OldMMLine);
-		  n->next = p->next;
-		  p->next = n;
-
-		} // Found existing comment
-		else {
-
-		  add2maxpro (ActiveOwner, ProOldMMLine);
-		  add2maxpro (ActiveOwner, "; %s", OldMMLine);
-
-		} // Add comment and line
-
-		free (OldMMLine);
-		OldMMLine = NULL;
-
-	} // Add old memory manager line
-
-	my_free ( buffer );
+  sprintf (buffer, "FILES=%d\n", FILES_WANTED);
+  if (FilesLine) {
+	parg = strchr (FilesLine->text, '=');
+	if (parg && atoi (parg + 1) < FILES_WANTED) {
+		// the text might be multireferenced; make our own
+		FilesLine->text = str_mem (buffer);
+	} // too small
+  } // Found FILES=
+  else if (CfgSys) {
+	insert_cfg_after (LastLine ? LastLine : CfgSys, buffer);
+  } // Add to the end of the active section
+  else {
+	n = get_mem (sizeof (CFGTEXT));
+	n->text = str_mem (buffer);
+	CfgSys = n;
+  } // No CONFIG.SYS lines at all
 
 } // End EDIT_CONFIG
 

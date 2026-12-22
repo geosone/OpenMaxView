@@ -66,28 +66,10 @@ extern WORD SVENDOR, VMODEL;
 
 void main (int argc, char *argv [])
 {
-	int err;
 	int config_act;
-	char szTemp[128];
+	int err;
 
-	startup_init ( argc, argv );	// Initialize some globals:
-	// boot_drive
-	// saved_drive
-	// saved_path
-	// ScreenSet, ScreenType
-	// DiskCacheTest
-	// SwappedDrive
-	// AllBCFs
-	// NewMachine
-	// PatchPrep
-	// ReInstall
-	// VGAWARN
-	// GraphicsLogo
-	// SnowControl
-	// RestoreFile
-	// RecallString
-	// AdvancedOpts
-	// source_subdir
+	startup_init ( argc, argv );	// Initialize some globals
 
 // Install our Ctrl-Break (INT 23h) and Critical Error (INT 24h) handlers
 // From this point on, exits MUST call abortprep ()
@@ -100,56 +82,11 @@ void main (int argc, char *argv [])
 	set_exename( argv[0], OEM_INST );
 	// Sets ExeName
 
-	MaxInst = qmaxpres (&POVR_MAC, NULL);
+	MaxInst = FALSE;
 
-	if (ReInstall) { // Get keywords from INSTALL.CFG file
-
-#if REDUIT
-		if (AllBCFs) {
-		  // /M can only be run from the distribution diskette
-		  printf (MsgNeedDisk);
-		  goto REINSTALL_INVAL;
-		} // /M specified
-#endif
-
-		// Ensure we're not trying to run install/r
-		// from a floppy with 386max.1 on it
-		if (check_source (OEM_CHKFILE)) {
-			printf (MsgNoReinstall);
-#if REDUIT
-REINSTALL_INVAL:
-#endif
-			done2324 ();
-			exit (-1);
-		} // Tried to run INSTALL/r from distribution disk
-
-	} // ReInstall
-
-	if (RestoreFile) {
-	  // We'll run STRIPMGR /e after extracting files.  This should
-	  // give us a list of changes.  We're primarily concerned with
-	  // CONFIG.SYS so we can let MBPARSE relocate the lines for us.
-	  // On return, we can parse CONFIG.SYS again.
-	  // Before chaining to STRIPMGR, we need to call endHelp()
-	  // (close INSTALL.HLP), end_input() (restore Int 9) and
-	  // done2324() (Ints 23h and 24h).  We don't want to call
-	  // abortprep(), reset_video(), etc.
-	  // restore_path() is a useful precaution in case we don't
-	  // make it back from STRIPMGR.
-	  // On return, we need to parse the RestoreFile.  This will set
-	  // dest_subdir (among other things).
-	  parse_restore ();
-	  read_cfg (FALSE);
-	  // Set cfg list, SnowControl, GraphicsLogo, boot_drive,
-	  // ScreenSet, ScreenType
-	  ReInstall = TRUE;
-	} // Returning from STRIPMGR
-	else {
-	  read_cfg (TRUE);	// If INSTALL.CFG is on the distribution disk,
+	read_cfg (TRUE);	// If SETUPDOS.CFG is on the distribution disk,
 				// read it.
-	  strcpy(HelpFullName,DOSNAME".HLP");
-
-	} // Not returning from STRIPMGR
+	strcpy(HelpFullName,DOSNAME".HLP");
 
 	// Set retrace check mode (default=none) and get screen data
 	initializeScreenInfo (SnowControl);
@@ -162,19 +99,10 @@ REINSTALL_INVAL:
 
 	setHelpArgs(InstallArgCnt,InstallArgFrom,InstallArgTo);
 
-	if (!RestoreFile)
-	{
-		do_logo (GraphicsLogo); // Display Qualitas and product name
-		if (argc <= 1)		// If there are no arguments, ...
-		    do_windows ();	// See if they want Windows install
-	}
+	do_logo (GraphicsLogo); // Display the product name
 
-#if !UPDATE
 	QuickHelpNum = HELP_QI_INTRO;
-#else
-	QuickHelpNum = HELP_QU_INTRO;
-#endif
-	if (!RestoreFile) showQuickHelp(QuickHelpNum);
+	showQuickHelp(QuickHelpNum);
 
 	/* Set up intermediate message window */
 	intmsg_setup(-1);
@@ -195,26 +123,8 @@ REINSTALL_INVAL:
 
 	 strcpy( PrintFile, DOSNAME ".PRN" );
 
-	if (!check_systype()) goto done;	// Check on system type
-	// Sets ProductSet, DoMoveEm, EMSType - if it's Move'EM, we're
-	// screwed anyway, and we should re-check EMS.
-
-#if MOVEM
-	/* A few things need to be fixed up if we're installing MOVE'EM */
-	movem_init();
-#endif // IF MOVEM
-
 	if (!ReInstall && !check_source (OEM_CHKFILE))
-		get_srcdrve (); 	// Must find the first file; if we have
-					// to bail out in calc_crcinfo(), we
-					// may need to extract stripmgr.exe
-
-#if REDUIT
-	// Sets bcfsys, mcasys, and BIOSCRC
-	if (!RestoreFile)
-		calc_crcinfo ();	// Get CRC now so we can fail without
-					// unzipping everything first...
-#endif
+		get_srcdrve (); 	// Must find the first file
 
 	// Changes boot_drive only if it's bad
 	get_bootdsk (); 		// Find the boot drive
@@ -223,66 +133,31 @@ REINSTALL_INVAL:
 	// and creates CfgSys chain.
 	parse_config ();		// Parse CONFIG.SYS
 
-	if ( !security_crc ) {
-		// Open 386MAX (GPL): no registration and no serial number.  The
-		// installed programs get the license text instead (logo); the
-		// distribution files are not written to.
-		*user_number = '\0';
-		security_pattern[0] = 0x01;	// # lines in message
-		strcpy (&security_pattern[1], "GNU General Public License version 3\r\n");
-		encrypt (security_pattern, SECURITY_LEN);
-	}
-	else				// Decrypt the serial #
-	{
-		strncpy (szTemp, security_pattern, sizeof (szTemp)); // Copy to local storage
-		decrypt (szTemp, sizeof (szTemp));
-		strncpy (user_number, &szTemp[1+sizeof (SERIALNUM_STR)], USER_SERIAL_LEN);
-	}
+	// Open MaxView (GPL): no registration and no serial number.  The
+	// installed programs get the license text instead.
+	*user_number = '\0';
+	security_pattern[0] = 0x01;	// # lines in message
+	strcpy (&security_pattern[1], "GNU General Public License version 3\r\n");
+	encrypt (security_pattern, SECURITY_LEN);
+	fUpdate = NO;
 
-	// After this point fUpdate is valid
-	if (user_number[1] == '2')   // Izit an update?
-	    fUpdate = YES;
-	else
-	    fUpdate = NO;
-
-	if (!RestoreFile) {
-
-	  // Sets update_subdir
-	  find_update_dest ();		// Look for previously installed files
-
-	  if ( fUpdate ) {
-		 do_update ();		// Verify installed files and
-					// encrypt UPDATE.EXE
-	  }
-	  do_cpyrght ();		// Display the Copyright message
-
-	} // Not restoring
-
-	if (RestoreFile) goto Stripmgr_return;
+	do_cpyrght ();			// Display the Copyright message
 
 	// Sets dest_subdir and drive swapping parameters
 	// Sets dest_drive
 	get_destdrv (); 		// Get the destination ( drive/path )
 					// and make sure it has enough space
-#if REDUIT
-// Set up BCF pathname now that we know the destination
-	 if (bcfsys) {
-		sprintf (bcf_dpfne, "%s@%04X.BCF", dest_subdir, BIOSCRC);
-	 } // It's a BCF system
-#endif
 
-/*** At this point we may have detected a swapped drive configuration ***/
-
-	 // Check for read-only files
-	 {
+	// Check for read-only files
+	{
 		char cfgname[16];
 
 		err = check_rdonly(dos_cfgname (boot_drive, cfgname));
-	 }
-	 err |= check_rdonly(StartupBat);
-	 if (err) goto done;
+	}
+	err |= check_rdonly(StartupBat);
+	if (err) goto done;
 
-	 if (!ReInstall) {
+	if (!ReInstall) {
 		disableButton(KEY_F1,TRUE);
 		do_intmsg(MsgCopyProg);
 
@@ -307,104 +182,28 @@ REINSTALL_INVAL:
 		 }
 		} // argv[0][0] == source drive
 
-		// Always copy INSTALL.EXE, as there may be a newer one
+		// Always copy SETUP.EXE, as there may be a newer one
 		// in the destination directory.
 		copy_one_file( OEM_INST, OEM_CHKFILE );
 
-		// Sets dest_drive
-		do_extract (1, "",
-#if MOVEM
-				MOV_ARCATTR
-#else
-				MAX_ARCATTR
-#endif
-						,
-				dest_subdir);
+		do_extract (1, "", MAX_ARCATTR, dest_subdir);
 					// Unzip the distribution files
 
 		do_delete(DeleteList);
-		unattend_copy ();	// SETUP.INF for MAXIMIZE
-		do_bcfextract();	// Extract BCF file if appropriate
 		disableButton(KEY_F1,FALSE);
-	 } // !ReInstall
+	} // !ReInstall
 
-	 do_encryptdest ();		// Encrypt the unzipped files at dest
+	create_preinst_file ();		// PREINST.BAT puts the saved files back
 
-	// Sets Backup; changes to destination drive/dir
-	if (!ReInstall)
-		move_old_files ();	// Move out README.EXE, copy QCACHE
-					// over existing 386CACHE files
+	edit_config();			// FILES= in CONFIG.SYS (in memory)
 
-	check_altpath (TRUE);		// Look for files to be copied
-
-	// Sets preinst_bat
-	create_preinst_file (); 	// Create preinst.bat
-
-// This is where we can chain to STRIPMGR.  We'll return here after
-// parsing CONFIG.SYS armed with the changes suggested by STRIPMGR
-// so we'll have everything in the right MultiConfig section.
-	exec_stripmgr (dest_subdir);
-
-Stripmgr_return:
-	check_systype ();		// Get EMSType
-
-	// Edits CfgSys list, sets MaxConfig if not already,
-	// sets dcache, dcache_arg, FreshInstall, pro_dpfne
-	edit_config();			// Make changes to CONFIG.SYS in memory
-					// and set up 386MAX.PRO in memory
-
-	edit_batfiles();		// Apply STRIPMGR changes (if any)
-
-	check_shell();			// Make sure SHELL= has reload path
-
-	do_snapshot();
-
-#if !MOVEM
-	do_ems();			// Ask if they want EMS services
-#endif // not MOVEM
-
-	if (Is_MCA ())	{	       // Ask for reference disk on MCA machines
-		do_refdsk();
-		CheckForBadADFs();	// Check for NFG ADFs
-		}
-
-#if !MOVEM
-
-#if REDUIT
-	check_bcfsupport ();	// Warn of BCF support problems
-#endif
-
-	if ( cnt_mono = scan_mda () )
-		do_mono ();	// Recover MDA region?
-
-#endif // not Move'em install
-
-	if (_osmajor == 5) {
-		/* Insert text in DOS 5 help file */
-		do_doshelp();
-	}
-
-#if QCACHE_TEST
-	test_qcache ();
-#endif // Not Move'em
-
-	// Removed 5/20/93
-	// check_maxpath ();		// Add PATH statement to AUTOEXEC
-#if !MOVEM
-	do_qmt ();			// Add QMT statement to AUTOEXEC
-	do_ramdisk ();			// Add 386DISK and RAMTEMP for TEMP
-	do_maxtext ();			// Default-on text driver; expert opt-out
-#endif	// not Move'EM
+	check_maxpath ();		// PATH in AUTOEXEC.BAT
 
 	config_act = do_configsysn ();	// Show changes and let 'em quit
 	if (!config_act) {
 	  do_dropout ();
 	  return_to_dos(0);				// Hello, DOS
 	} // did not elect to edit config.sys
-
-	check_altpath (TRUE);		// Look for files to be copied
-
-	do_maximize (); 		// Run MAXIMIZE
 
 done:
 	return_to_dos(0);		// Clean up and go home.
@@ -441,15 +240,9 @@ void	 startup_init ( int argc, char *argv[] )
 	/* Init global variables */
 	ident[0][0].fname = OEM_FileName = MAX_FILENAME;
 	ident[1][0].fname = OEM_OldName = MAX_OLDNAME;
-	ident[0][1].fname = ident[1][1].fname = MAX_UTILCOM;
-	ident[0][2].fname = ident[1][2].fname = MAX_LOADCOM;
-	OEM_IdentReqLen = 3;		/* This is the cut off point */
-	ident[0][3].fname = ident[1][3].fname = MAX_QSHELL;
-	ident[0][4].fname = ident[1][4].fname = MAX_ASQ;
-	ident[0][5].fname = ident[1][5].fname = MAX_MAXIMIZE;
-	ident[0][6].fname = ident[1][6].fname = QMT_EXE;
-	ident[0][7].fname = ident[1][7].fname = OEM_INSTOVL;
-	OEM_IdentLen = 8;
+	ident[0][1].fname = ident[1][1].fname = "MAXVTSR.COM";
+	OEM_IdentReqLen = 2;		/* This is the cut off point */
+	OEM_IdentLen = 2;
 
 	InstallArgTo[5] = OEM_ProdName = MAX_PRODNAME;
 	InstallArgTo[6] = OEM_FileName = MAX_FILENAME;
