@@ -21,7 +21,7 @@ DOS_CFLAGS := -bt=dos -ms -0 -os -s -zq -zm -w4 -i=include -i=$(WATCOM)/h
 # multitasking needs a 386 anyway)
 MV_CFLAGS := $(subst -0,-2,$(DOS_CFLAGS))
 
-.PHONY: all package setup-package release-check test test-dos books book-html book-pdf book-epub clean
+.PHONY: installer all package setup-package release-check test test-dos books book-html book-pdf book-epub clean
 
 all: $(BUILD)/MAXVTSR.COM $(BUILD)/MAXVIEW.EXE $(BUILD)/MVRUN.EXE $(BUILD)/MAXVAPP.EXE \
 	$(BUILD)/MAXVMEM.EXE $(BUILD)/MAXVSET.EXE $(BUILD)/MAXVAUTO.EXE \
@@ -600,6 +600,10 @@ book-pdf:
 
 book-epub:
 	python3 tools/build_books.py --format user-epub
+
+# the installer forked from Open 386MAX's SETUPDOS (installer/README.md)
+installer:
+	$(MAKE) -C installer MAXROOT=$(MAXROOT) OUT=$(abspath $(BUILD))/installer BINDIR=$(abspath $(BUILD))/installer-bin
 
 package: all
 	rm -rf $(PACKAGE)
