@@ -18,6 +18,9 @@
 #          EOFPRB, RCVPRB, PRIPRB, PGMPRB (V and C in two windows) and POSWPRB
 #          in DESQview windows against the MaxView runs (the results of
 #          these API calls, handles masked)
+#   kbm    (not in the default run, exploratory, about 5 min)  DVSETUP sets the
+#          Keyboard Mouse key to Ctrl, DESQview restarted, KBMPRB in a window:
+#          screens and pointer events in build/test-dvcmp/kbm/boot/
 #   rtc    RTCPRB (IRQ8 hooked, 64 a second) in window 1, TICK in window 2:
 #          the IRQ8s counted after 10 s and after 40 s
 #
@@ -33,7 +36,7 @@ MVOUT=$ROOT/build/test-qemu
 DVIMG=${DVIMG:-$HOME/mars/scratch-386max/dvbbs.img}
 TICK=$MAXROOT/build/TESTS/TICK.EXE
 export MTOOLS_SKIP_CHECK=1
-CASES=${*:-two dvapi cwd ems gfx rtc kbm eof readn lock mbq recover setpri pgmint poswin diserr}
+CASES=${*:-two dvapi cwd ems gfx rtc eof readn lock mbq recover setpri pgmint poswin diserr}
 
 [ -s "$DVIMG" ] || { echo "no DESQview image $DVIMG (DVIMG=)"; exit 2; }
 [ -s "$TICK" ] || { echo "no $TICK (make -C $MAXROOT TESTS)"; exit 2; }
@@ -87,11 +90,8 @@ gfx)
     dvrun gfx "$READY $(open d,1 _1__DOS) type:C:\\GFXPROBE_C:\\G1.TXT sleep:6 shot:gfx1 $(open d,1 _2__DOS) type:C:\\KEYPROBE_C:\\K2.TXT_D wait:keyprobe_D_ready:30 text:fg2 sleep:6 key:alt sleep:2 key:s sleep:2 key:1 sleep:4 shot:gfx3 key:dot sleep:4 text:run" "$B/GFXPROBE.COM $B/KEYPROBE.COM" & ;;
 rtc)
     dvrun rtc "$READY $(open d,1 _1__DOS) type:C:\\RTCPRB_C:\\R.TXT_40 wait:rtcprb_ready:30 sleep:2 $(open d,1 _2__DOS) type:C:\\TICK_C:\\T.TXT sleep:50 text:run" "$B/RTCPRB.COM $TICK" & ;;
-kbs)
-    dvrun kbs "$READY $(open d,1 _1__DOS) type:C:\\DV\\DVSETUP sleep:8 key:ret sleep:3 key:k sleep:3 key:tab,tab,tab,tab,tab,tab sleep:1 key:y sleep:2 key:tab,tab,tab,tab,tab,tab,tab,tab,tab,tab sleep:1 key:c sleep:1 text:u1 key:ret sleep:2 text:u2 key:ret sleep:2 text:u3 key:ret sleep:2 text:u4 key:ret sleep:2 text:u5 key:q sleep:2 key:y sleep:6 type:DV sleep:15 $(open d,1 _1__DOS) type:ECHO_HELLO sleep:1 type:C:\\KBMPRB_C:\\P1.TXT sleep:6 text:p0 key:ctrl sleep:2 key:right,right,right,right,right,down,down sleep:1 text:e0 key:shift sleep:2 text:e1 key:shift_r sleep:2 text:e2 key:alt sleep:2 text:e3 key:alt_r sleep:2 text:e4 key:ctrl_r sleep:2 text:e5 key:kp_enter sleep:2 text:e6 key:tab sleep:2 text:e7 key:esc sleep:2 text:e8" "$B/KBMPRB.COM" &
-    ;;
 kbm)
-    dvrun kbm "$READY $(open d,1 _1__DOS) type:ECHO_HELLO sleep:1 text:k0 key:ctrl sleep:2 text:k1 shot:k1 key:right,right,right,right,down,down sleep:2 text:k2 shot:k2 key:ret sleep:2 text:k3 shot:k3 key:ctrl sleep:2 text:k4 key:right sleep:1 text:k5" "" &
+    dvrun kbm "$READY $(open d,1 _1__DOS) type:C:\\DV\\DVSETUP sleep:8 key:ret sleep:3 key:k sleep:3 key:tab,tab,tab,tab,tab,tab sleep:1 key:y sleep:2 key:tab,tab,tab,tab,tab,tab,tab,tab,tab,tab sleep:1 key:c sleep:1 text:u1 key:ret sleep:2 text:u2 key:ret sleep:2 text:u3 key:ret sleep:2 text:u4 key:ret sleep:2 text:u5 key:q sleep:2 key:y sleep:6 type:DV sleep:15 $(open d,1 _1__DOS) type:ECHO_HELLO sleep:1 type:C:\\KBMPRB_C:\\P1.TXT sleep:6 text:p0 key:ctrl sleep:2 key:right,right,right,right,right,down,down sleep:1 text:e0 key:shift sleep:2 text:e1 key:shift_r sleep:2 text:e2 key:alt sleep:2 text:e3 key:alt_r sleep:2 text:e4 key:ctrl_r sleep:2 text:e5 key:kp_enter sleep:2 text:e6 key:tab sleep:2 text:e7 key:esc sleep:2 text:e8" "$B/KBMPRB.COM" &
     ;;
 eof)
     dvrun eof "$READY $(open d,1 _1__DOS) type:C:\\EOFPRB_C:\\E.TXT sleep:8 text:run" "$B/EOFPRB.COM" & ;;
