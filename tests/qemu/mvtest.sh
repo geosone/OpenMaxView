@@ -100,7 +100,7 @@ MAXROOT=${MAXROOT:-$(cd "$ROOT/../Open386MAX" && pwd)}
 OUT=$ROOT/build/test-qemu
 TICK=$MAXROOT/build/TESTS/TICK.EXE
 export MTOOLS_SKIP_CHECK=1
-CASES=${*:-two mem serial comlat nodes samecom keys kill crit desk deskmany win rearr mrs tune dvpopt dvpwin setup colors blank lefthand ipx ipx7a ipxmany netbios spx tcpip rtc printer mvlaunch memstat dossvc video mark help catalog learn lmem lquote shift reboot syskeys deskkey lpause dial scis paste ntf alw vntf swap noswap dvapi stop pgmint setpri eof readn lock recover diserr poswin cwd ems gfx objs ipc kbd objq fields selects records mouse fieldops pointer pntf revive wobj panel menu demos countdn serve subtask worms launch ownwin subown wwrite wstream wquery crtc many progs}
+CASES=${*:-two mem serial comlat nodes samecom keys kill crit desk deskmany win rearr mrs tune dvpopt dvpwin setup colors blank lefthand ipx ipx7a ipxmany netbios spx tcpip rtc printer mvlaunch memstat dossvc video mark help catalog learn lmem lquote shift reboot syskeys deskkey learnkey lpause dial scis paste ntf alw vntf swap noswap dvapi stop pgmint setpri eof readn lock recover diserr poswin cwd ems gfx objs ipc kbd objq fields selects records mouse fieldops pointer pntf revive wobj panel menu demos countdn serve subtask worms launch ownwin subown wwrite wstream wquery crtc many progs}
 PROGS=${PROGS:-XMSFUNC XMSLOCK EMSFUNC EMSMORE VCPIFUNC VDSFUNC V86FUNC INT15 A20 DPMIMISC RMCBNEST PMSTACK}
 JOBS=${JOBS:-6}
 EXPECT_VDSFUNC='physical = linear FAIL'
@@ -888,6 +888,18 @@ deskkey)
     d=$OUT/deskkey
     check "Alt alone:  no menu" "! grep -q 'Switch Windows' '$d/alt.txt'"
     check "Ctrl alone:  the menu" "grep -q 'Switch Windows' '$d/ctrl.txt'"
+    ;;
+learnkey)
+    echo "== learnkey:  MAXVSET.INI LEARN_KEY=C:  Shift+Ctrl opens Learn, Shift+Alt only the menu"
+    printf 'LEARN_KEY=C\r\n' > "$OUT/MAXVSET.INI"
+    cfg=$OUT/MAXVIEW.CFG
+    printf 'D|DosOne|C:\\COMMAND.COM||64|640\r\n' > "$cfg"
+    CMD="C:\\MAXVIEW" END="wait:learnkey_end:30" run learnkey 0 "" \
+        "$ROOT/build/MAXVIEW.EXE $ROOT/build/MAXVTSR.COM $ROOT/build/MAXVANSI.COM $cfg $OUT/MAXVSET.INI" \
+        "wait:Open_Program:60 key:ret sleep:4 key:shift-alt wait:Switch_Windows:20 text:alt key:esc,esc sleep:2 key:shift-ctrl wait:Display_Scripts:10 text:ctrl key:esc sleep:2 type:echo_learnkey_end"
+    d=$OUT/learnkey
+    check "Shift+Alt:  the menu, no Learn" "grep -q 'Switch Windows' '$d/alt.txt' && ! grep -q 'Display Scripts' '$d/alt.txt'"
+    check "Shift+Ctrl:  Learn" "grep -q 'Display Scripts' '$d/ctrl.txt'"
     ;;
 lpause)
     echo "== lpause:  Learn's Fixed-Size Pause, Variable Pause and Time Delay"

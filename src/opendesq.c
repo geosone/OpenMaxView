@@ -867,6 +867,7 @@ static void start_multitasking(char *status)
               (unsigned char)mv_settings->learn_quote[0] : 0);
     mvk_shiftsep(mv_settings->shift_states);
     mvk_syskey(10, syskey_upper(mv_settings->desq_key[0]));
+    mvk_syskey(11, syskey_upper(mv_settings->learn_key[0]));
     if (strlen(mv_settings->reboot_window) == 5 &&      /* system keys */
         strlen(mv_settings->reboot_system) == 5) {
         for (i = 0; i < 5; ++i) {

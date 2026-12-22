@@ -29,6 +29,7 @@ typedef struct odq_settings {
     /* Setup's system keys (Reboot Window, Reboot System):  five letters,
      * the key (D Del, 0 none), which (E either, K keypad), Alt, Shift and
      * Ctrl (N neither, E either, L left, R right, B both, D don't care) */
+    char learn_key[2];          /* Learn's key (with Shift), as the DESQ key */
     char desq_key[2];           /* the DESQ key:  A Alt, C Ctrl, 0 none */
     char reboot_window[6];
     char reboot_system[6];

@@ -62,6 +62,8 @@ static const field fixed[] = {
     { 3, 6, 6, F_BOOL, 0, 1, AT(learn), "Use Learn (Shift+Alt)" },
     { 3, 10, 30, F_TEXT, 0, sizeof(((odq_settings *)0)->learn_quote),
       AT(learn_quote), "Quoting character" },
+    { 3, 11, 30, F_TEXT, 0, sizeof(((odq_settings *)0)->learn_key),
+      AT(learn_key), "Learn Key A/C/0" },
     { 3, 15, 30, F_NUM, 64, 1024, AT(script_keys), "Keys in a script" },
     { 3, 18, 30, F_TEXT, 0, sizeof(((odq_settings *)0)->desq_key),
       AT(desq_key), "DESQ Key A/C/0" },
@@ -203,7 +205,7 @@ static void draw(odq_settings *settings, unsigned page, unsigned selected,
         mvui_write(17, 4, "as these (VGA palette, text modes).", MVUI_DATA);
         break;
     case 3:
-        mvui_write(8, 4, "Off:  Shift+Alt does not open Learn.", MVUI_DATA);
+        mvui_write(8, 4, "Off:  the Learn key with Shift:  no Learn.", MVUI_DATA);
         mvui_write(12, 4, "Typed before a key:  the key goes to", MVUI_DATA);
         mvui_write(13, 4, "the program, not to its script; twice:", MVUI_DATA);
         mvui_write(14, 4, "the character itself.  Blank:  none.", MVUI_DATA);
@@ -478,6 +480,7 @@ static void print_settings(const odq_settings *settings)
     printf("LEARN=%s\n", settings->learn ? "YES" : "NO");
     printf("LEARN_QUOTE=%s\n", settings->learn_quote);
     printf("DESQ_KEY=%s\n", settings->desq_key);
+    printf("LEARN_KEY=%s\n", settings->learn_key);
     printf("REBOOT_WINDOW=%s\n", settings->reboot_window);
     printf("REBOOT_SYSTEM=%s\n", settings->reboot_system);
     printf("SHIFT_STATES=%s\n", settings->shift_states ? "YES" : "NO");

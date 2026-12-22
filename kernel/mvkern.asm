@@ -259,6 +259,8 @@ pgcs     dw     0
 i28seen  dw     0               ; polls left after INT 28h without a yield of their own
 deskkey  db     38h             ; the DESQ key's scan code (Alt; Setup's DESQ Key)
 deskup   db     0B8h            ; and its release
+learnkey db     38h             ; the Learn key's (with Shift held; Setup's Learn Key)
+learnup  db     0B8h
 altpend  dw     0               ; the DESQ key pressed, no other key since
 dvkey    dw     0               ; Alt alone:  task 0
 ; Learn (MAXVIEW's scripts):  keys taken from the task with the keys
@@ -2403,13 +2405,34 @@ i15_key:
         cmp     byte ptr es:[bx],0
         jne     i15_chain
         cmp     al,cs:deskup    ; the DESQ key (Alt) released
+        je      short i15_rel
+        cmp     al,cs:learnup   ; or the Learn key
         jne     i15_alt
+i15_rel:
         xor     bx,bx
         xchg    bx,cs:altpend   ; alone?
         or      bx,bx
         jz      i15_chain
         cmp     cs:dvkey,0
         je      i15_chain
+        mov     bl,cs:learnup
+        cmp     bl,cs:deskup
+        je      short i15_same
+        xor     bx,bx           ; two keys:  each its own
+        mov     es,bx
+        cmp     al,cs:learnup
+        jne     short i15_menu
+        test    byte ptr es:[417h],3
+        jz      i15_chain
+        push    ax              ; the Learn key with Shift
+        push    cx
+        mov     al,3
+        xor     cx,cx
+        call    kevput
+        pop     cx
+        pop     ax
+        jmp     short i15_menu
+i15_same:
         xor     bx,bx           ; with Shift:  the Learn key
         mov     es,bx
         test    byte ptr es:[417h],3
@@ -2421,7 +2444,9 @@ i15_key:
         call    kevput
         pop     cx
         pop     ax
-@@:     mov     cs:newfg,0
+@@:
+i15_menu:
+        mov     cs:newfg,0
         mov     cs:kfocus,0
         dbg     'A'
         jmp     short i15_chain
@@ -2430,9 +2455,12 @@ i15_alt:
         jnz     i15_ctl
         xor     bx,bx
         cmp     al,cs:deskkey
-        jne     @F
-        inc     bx
-@@:     mov     cs:altpend,bx
+        je      @F
+        cmp     al,cs:learnkey
+        jne     short i15_pend
+@@:     inc     bx
+i15_pend:
+        mov     cs:altpend,bx
 i15_ctl:
         cmp     al,02h
         jb      i15_chain
@@ -4830,8 +4858,11 @@ mvk_shiftsep_ endp
 mvk_syskey_ proc near
         cmp     ax,10
         jb      short msk_keys
+        je      short msk_k
+        cmp     ax,11
         jne     short msk_ret
-        mov     al,38h                  ; 10:  the DESQ key, A Alt, C Ctrl, else none
+msk_k:  push    ax
+        mov     al,38h                  ; 10:  the DESQ key, 11:  Learn's, A Alt, C Ctrl, else none
         cmp     dl,'C'
         jne     short @F
         mov     al,1Dh
@@ -4840,9 +4871,16 @@ mvk_syskey_ proc near
         cmp     dl,'C'
         je      short @F
         mov     al,0FFh
-@@:     mov     cs:deskkey,al
-        or      al,80h
-        mov     cs:deskup,al
+@@:     mov     ah,al
+        or      ah,80h
+        pop     bx                      ; (the index)
+        cmp     bl,10
+        jne     short msk_l
+        mov     cs:deskkey,al
+        mov     cs:deskup,ah
+        ret
+msk_l:  mov     cs:learnkey,al
+        mov     cs:learnup,ah
         ret
 msk_keys:
         push    bx
