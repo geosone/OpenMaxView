@@ -50,7 +50,7 @@ INSTALL 	equ	0	; INSTALL
 UPDATE		equ	1	; UPDATE
 
 if (ASYS EQ MAX) or (ASYS EQ MAXU)
-PRODUCTNAME	equ	'Open 386MAX'
+PRODUCTNAME	equ	'Open MaxView'
 elseif (ASYS EQ BLUEMAX) or (ASYS EQ BLUEMAXU)
 PRODUCTNAME	equ	'BlueMAX'
 elseif (ASYS EQ MOVEM) or (ASYS EQ MOVEMU)
@@ -76,9 +76,8 @@ if (ASYS EQ MOVEM) or (ASYS EQ MOVEMU)
 else
 @OEM_HARPO	equ	1
 
-	 include QMAX_OEM.ALL
 
-PRODTITLE	catstr	<>,@OEM_SUBT,<>
+PRODTITLE	catstr	<'Window manager for DOS'>
 
 endif
 
@@ -94,7 +93,7 @@ endif		; BETA
 
 ; From SCRN.C
 	 public  _ProgramName
-_ProgramName  db  ' ',PRODUCTNAME,' ',VERS_H,' ',0       ; " 386MAX 6 "
+_ProgramName  db  ' ',PRODUCTNAME,' ',VERS_H,'.',VERS_T,VERS_U,' ',0       ; " 386MAX 6 "
 
 	 public  _MsgLogoText
 MsgLogoText_1 db PRODUCTNAME,' ',VERS_H,'.',VERS_T,VERS_U,0

@@ -27,7 +27,7 @@ files={
 }
 for name,s in files.items(): (p/name).write_bytes(s.replace('\n','\r\n').encode('ascii'))
 PY
-mcopy -o -i "$P" "$OUT/stage/SETUP.INF" ::/INSTALL/
+[ -n "${INTERACTIVE:-}" ] || mcopy -o -i "$P" "$OUT/stage/SETUP.INF" ::/INSTALL/
 if [ -n "${UPGRADE:-}" ]; then      # earlier installation with changed settings
     printf 'MY-SETTINGS=1\r\n' > "$OUT/stage/MAXVIEW.CFG"
     mmd -i "$P" ::/MAXVIEW; mcopy -o -i "$P" "$OUT/stage/MAXVIEW.CFG" ::/MAXVIEW/

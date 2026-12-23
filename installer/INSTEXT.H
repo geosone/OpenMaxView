@@ -1063,9 +1063,9 @@ static char *PRINTTYPETEXT[PRINTTYPENONE] = {
 };
 
 #ifdef LANG_GR
-#define PRINTPAGETITLE " von Qualitas"
+#define PRINTPAGETITLE " von den Open-MaxView-Mitarbeitern"
 #else
-#define PRINTPAGETITLE " by Qualitas"
+#define PRINTPAGETITLE " by the Open MaxView contributors"
 #endif
 static char PrintPageTitle[ sizeof( PRINTPAGETITLE )]
 = PRINTPAGETITLE;

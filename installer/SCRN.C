@@ -1214,6 +1214,20 @@ void	 do_logo (int doit)
 	int badspawn;
 
 #ifndef OS2_VERSION
+	/* the text of the plain logo and its address lines are the library's
+	 * (Open 386MAX); Open MaxView sets its own */
+	AltLogoText[0] = "Open MaxView";
+	AltLogoText[1] = "Window manager";
+	AltLogoText[2] = "for DOS";
+	AltLogoText[3] = "GNU GPL v3";
+	LogoAddress[0] = "(C) Copyright";
+	LogoAddress[1] = "2022-2026 the";
+	LogoAddress[2] = "Open MaxView";
+	LogoAddress[3] = "contributors";
+	LogoAddress[4] = "";
+	LogoAddress[5] = "GNU General Public";
+	LogoAddress[6] = "License version 3";
+	LogoAddress[7] = NULL;
 	badspawn = showLogo(doit,"Q",MsgLogoText,NULL,paintback);
 #endif
 

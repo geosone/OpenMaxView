@@ -1,4 +1,4 @@
-VERSION  equ	 @VER_MAJOR*100+@VER_MINOR		; from the file VERSION (linux/mk/version.mk)
+VERSION  equ	 80		; Open MaxView 0.8 (the file VERSION)
 VERSLTR  equ	 <>
 
 ;' $Header:   P:/PVCS/MAX/386MAX/VERSRET.ASV   1.5   06 Nov 1996 15:42:26   BOB  $
