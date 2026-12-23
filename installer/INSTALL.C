@@ -490,31 +490,6 @@ showHelp:
 //******************************** MOVEM_INIT ********************************
 //  This does the necessary fixups to install MOVE'EM instead of the main product
 
-void	 movem_init ( )
-{
-	/* Init global variables */
-
-	ident[0][0].fname = OEM_FileName = MOV_FILENAME;
-		ident[1][0].fname = OEM_OldName = MOV_OLDNAME;
-	ident[0][1].fname = MOV_MAXCOM;
-		ident[1][1].fname = MOV_OLDCOM;
-	OEM_IdentReqLen = 2;
-	ident[0][2].fname = ident[1][2].fname = MAX_QSHELL;
-	ident[0][3].fname = ident[1][3].fname = MAX_ASQ;
-	ident[0][4].fname = ident[1][4].fname = MAX_MAXIMIZE;
-	OEM_IdentLen = 5;
-
-	InstallArgTo[5] = OEM_ProdName = MOV_PRODNAME;
-	InstallArgTo[6] = OEM_FileName;
-	InstallArgTo[9] = OEM_ProdFile = MOV_PRODFILE;
-	InstallArgTo[10] = MOV_PRODDIR;
-	OEM_Readme   = MOV_README;
-	OEM_LoadBase = MOV_LOADBASE;
-
-	strcpy(dest_subdir,MOV_INIDIR);
-	strcpy(update_subdir,MOV_INIDIR);
-
-} // End movem_init()
 #endif
 
 //************************* RETURN_TO_DOS ***********************************
@@ -544,51 +519,13 @@ void _cdecl abortprep(int flag)
 }
 
 #pragma optimize("leg",off)
-void breakpt(int callswat)
-{
-  if (callswat) { _asm int 1 }
-}
 #pragma optimize("",on)
 
 /*********************** CLOBBER_LF *****************************/
 // Strip trailing LF.  Used by parse_restore ().
-static void near clobber_lf (char *buff)
-{
-  char *lf;
-
-  if (lf = strrchr (buff, '\n')) *lf = '\0';
-
-} // clobber_lf ()
 
 /* Add a line from the STRIPMGR /e output file to our list of deltas. */
 /* We'll use these in parsing CONFIG.SYS, and to edit batch files. */
-void add_stripdelta (	char *pszPath,		// File path
-			char *pszMatch, 	// What to find
-			char *pszReplace,	// What to replace with
-			DWORD dLine)		// Original line offset
-{
-  FILEDELTA *pF;
-  LINEDELTA *pL, *pLNew;
-
-  pF = get_filedelta (pszPath);
-  pL = pF->pLines;
-  pLNew = get_mem (sizeof(LINEDELTA));
-  if (!pL) {
-	pF->pLines = pLNew;
-  } // List is empty
-  else {
-	// We'll keep everything sorted by logical offset.
-	while (pL->pNext && dLine >= pL->dLine) pL = pL->pNext;
-	pLNew->pNext = pL->pNext;	// NULL unless we're inserting
-	pL->pNext = pLNew;
-  } // Find end of line delta list or an insertion point
-
-  pLNew->pszMatch = str_mem (pszMatch);
-  if (pszReplace) pLNew->pszReplace = str_mem (pszReplace);
-// else pLNew->pszReplace = NULL;
-  pLNew->dLine = dLine;
-
-} // add_stripdelta ()
 
 typedef struct tagSaveTab {
 	char near *fmt; // fprintf / fscanf format
@@ -605,296 +542,19 @@ static char near *pszNull = "(null)";
 /* Initialize pSaveTab with values we need to save.  Some of 'em are */
 /* allocated dynamically, so we can't make this completely table driven. */
 extern char *ExeName;	// From EXENAME.C
-SAVETAB *setSaveTab (void)
-{
-  SAVETAB *pRet;
-  int i;
-
-  pRet = get_mem (sizeof(SAVETAB)*40);
-
-  // Character arrays, or pointers that we can always assume are allocated
-  for (i=0; i<9; i++) pRet[i].fmt = pszStr;
-  pRet[ 0].varaddr = dest_subdir;
-  pRet[ 1].varaddr = saved_path;
-  pRet[ 2].varaddr = source_drive;
-  pRet[ 3].varaddr = source_subdir;
-  pRet[ 4].varaddr = HelpFullName;
-  pRet[ 5].varaddr = con_dpfne;
-  pRet[ 6].varaddr = StartupBat;
-  pRet[ 7].varaddr = update_subdir;
-  pRet[ 8].varaddr = preinst_bat;
-
-  // Pointers that may not be allocated or may be (null)
-  for (i=9; i<13; i++) pRet[i].fmt = pszCptr;
-  pRet[ 9].varaddr = &bcf_dpfne;
-  pRet[10].varaddr = &RecallString;
-  pRet[11].varaddr = &ExeName;
-  pRet[12].varaddr = &MultiBoot;
-
-  for (i=13; i<19; i++) {
-	pRet[i].fmt = pszDec;
-	pRet[i].nbytes = sizeof (char);
-  }
-  pRet[13].varaddr = &boot_drive;
-  pRet[14].varaddr = &MaxConfig;
-  pRet[15].varaddr = &ActualBoot;
-  pRet[16].varaddr = &CopyBoot;
-  pRet[17].varaddr = &CopyMax1;
-  pRet[18].varaddr = &CopyMax2;
-
-  for (i=19; i<37; i++) {
-	pRet[i].fmt = pszDec;
-	pRet[i].nbytes = sizeof (WORD);
-  }
-  pRet[19].varaddr = &saved_drive;
-  pRet[20].varaddr = &ScreenSet;
-  pRet[21].varaddr = &ScreenType;
-  pRet[22].varaddr = &DiskCacheTest;
-  pRet[23].varaddr = &SwappedDrive;
-  pRet[24].varaddr = &AllBCFs;
-  pRet[25].varaddr = &NewMachine;
-  pRet[26].varaddr = &PatchPrep;
-  pRet[27].varaddr = &VGAWARN;
-  pRet[28].varaddr = &GraphicsLogo;
-  pRet[29].varaddr = &SnowControl;
-  pRet[30].varaddr = &AdvancedOpts;
-  pRet[31].varaddr = &bcfsys;
-  pRet[32].varaddr = &mcasys;
-  pRet[33].varaddr = &BIOSCRC;
-  pRet[34].varaddr = &VGAMEM;
-  pRet[35].varaddr = &SVENDOR;
-  pRet[36].varaddr = &VMODEL;
-// Get MaxInst and POVR_MAC on the fly
-// Ditto for ProductSet, DoMoveEm, and EMSType
-// We'll force ReInstall
-// We'll determine autox_fnd in parse_config()
-
-//pRet[37].fmt = NULL;
-//...
-//pRet[39].fmt = NULL;
-
-  return (pRet);
-
-} // setSaveTab ()
 
 /*************************** PARSE_RESTORE *******************************/
 // Parse the RestoreFile passed on the command line and delete it.
-void parse_restore (void)
-{
-  FILE *fin;
-  char stripmgrlist[128];
-  char buff[512];
-#define BUFFSIZE sizeof(buff)-1
-  char pathname[128];
-  char stripaction;
-  char *matchline, *replaceline;
-  WORD lineoff;
-  SAVETAB *pHead, *pt;
-  DWORD data;
-  char **ppsz;
-  int isempty;
-
-//  breakpt (1);
-
-  pHead = setSaveTab ();
-
-  fin = cfopen (RestoreFile, "r", 1);
-
-  fscanf (fin, pszStr, stripmgrlist);
-  for (pt = pHead; pt->fmt; pt++) {
-
-	if (pt->nbytes) {
-
-	  fscanf (fin, pt->fmt, &data);
-	  memcpy (pt->varaddr, &data, pt->nbytes);
-
-	} // Reading char, WORD, or DWORD
-	else {
-
-	  fscanf (fin, pt->fmt, buff);
-	  isempty = !stricmp (buff, pszNull);
-
-	  if (pt->fmt == pszCptr) {
-
-	    ppsz = pt->varaddr; // Get address of pointer
-	    if (!isempty) {
-
-		if (*ppsz)	strcpy (*ppsz, buff);	// Pointer is valid
-		else		*ppsz = str_mem (buff); // Allocate it
-
-	    } // We have a valid string
-	    else {
-
-		*ppsz = NULL;
-
-	    } // Null pointer
-
-	  } // Reading a character pointer
-	  else {
-
-	    if (isempty) buff[0] = '\0';
-	    strcpy (pt->varaddr, buff);
-
-	  } // Reading a character array
-
-	} // Reading an array or string
-
-  } // For all variables to restore
-
-  fclose (fin);
-  unlink (RestoreFile);
-
-  free (pHead);
-
-  if (stripmgrlist[0] != '*') {
-
-	fin = cfopen (stripmgrlist, "r", 1);
-
-	while (cfgets (buff, BUFFSIZE, fin)) {
-
-	  sscanf (buff, "%s %c %u\n", pathname, &stripaction, &lineoff);
-
-	  if (pathname[0] == '*') break;
-
-	  // We have two types of lines we're interested in:
-	  // pathname c lineoff
-	  // pathname r lineoff
-	  // If c is specified, two lines follow, a match and a replacement.
-	  // If r is specified, one line follows, containing a match.
-	  // All matches are case sensitive.
-	  // The original logical line offset is used for processing
-	  // batch files, and the match / replace strings are used for
-	  // confirmation and length matching.
-	  // In CONFIG.SYS, line offsets are ignored since we might be
-	  // relocating all over the place.
-	  cfgets (buff, BUFFSIZE, fin);
-	  clobber_lf (buff);
-	  matchline = str_mem (buff);
-
-	  if (stripaction == 'c') {
-	    cfgets (buff, BUFFSIZE, fin);
-	    clobber_lf (buff);
-	    replaceline = str_mem (buff);
-	  } // Get line to change to
-	  else replaceline = NULL;
-
-	  // Add to list of file changes
-	  add_stripdelta (pathname, matchline, replaceline, lineoff);
-
-	} // Not end of file
-
-	fclose (fin);
-//	breakpt(1);
-	unlink (stripmgrlist);
-
-  } // Parse list generated by STRIPMGR
-
-
-} // parse_restore ()
 
 /**************************** CREATE_RESTORE **************************/
 // Create a RestoreFile before calling STRIPMGR.
 // We're already in the directory, so we can use the filename only.
-void create_restore (char *dir)
-{
-  FILE *fout;
-  SAVETAB *pHead, *pt;
-  char *psz;
-
-  pHead = setSaveTab ();
-
-  fout = cfopen (DOSNAME ".rcl", "w", 1);
-
-  cfprintf (fout, "%s%s\n", dir, pszStripmgrOut);
-  for (pt = pHead; pt->fmt; pt++) {
-	switch (pt->nbytes) {
-
-	case sizeof(BYTE):
-		cfprintf (fout, pt->fmt, (WORD) *((BYTE *) pt->varaddr));
-		break;
-
-	case sizeof(WORD):
-		cfprintf (fout, pt->fmt, *((WORD *) pt->varaddr));
-		break;
-
-	case sizeof(DWORD):
-		cfprintf (fout, pt->fmt, *((DWORD *) pt->varaddr));
-		break;
-
-	default:
-		if (pt->fmt == pszCptr) psz = *((char **) pt->varaddr);
-		else			psz = pt->varaddr;
-
-		// Make sure we use (NULL) if it's empty (or NULL: Microsoft C
-		// printed "(null)" for it, OpenWatcom prints nothing)
-		if (!psz || !*psz) psz = pszNull;
-		cfprintf (fout, pt->fmt, psz);
-		break;
-
-	} // end switch
-  }
-
-  fclose (fout);
-
-  free (pHead);
-
-} // create_restore ()
 
 #if QCACHE_TEST
 /************************** TEST_QCACHE *****************************/
 // Run through the disk cache test several times to ensure we don't
 // have a slow starter.  If we don't have one active, ask if they want
 // us to install QCACHE.
-void test_qcache (void)
-{
-	  char testfile[MAXPATH+1];
-	  int dc_retry, dc_res;
-
-	  sprintf (testfile, "%s" QCACHE_TST, dest_subdir);
-
-	  // edit_config set low byte of dcache to indicate which disk
-	  // caching software (if any) we found.  Now ask whether we should
-	  // do something about it...
-	  switch (dcache & DCACHE_ANYCACHE) {	// Handle disk caches
-
-		case DCACHE_SMARTDRV:
-		 if ((dcache & DCF_SD_NOSIZE) || dcache_arg <= QCACHE_MAX)
-		  do_qcache (DCACHE_SMARTDRV); // SMARTDRV.SYS found
-		 else
-		  ;				// SMARTDRV found, but
-						// it's using more than 2MB
-		 break;
-
-		case DCACHE_NONE:
-		 if (!DiskCacheTest) break;	// Bug out if user said to skip
-
-		 do_intmsg (MsgDiskCacheTest);
-		 // Don't give up easily...
-		 save_dcvid ();
-		 for (dc_retry=0;
-			(dc_res = dcache_active (testfile,
-					2048,	// Block size to test
-					0)	// Don't test for write delay
-						) == DCACHE_NONE &&
-				dc_retry < 6; dc_retry++)
-					;
-		 rest_dcvid ();
-
-		 // Ensure we have the minimum memory to run Windows in
-		 // 386 Enhanced mode, and have QCACHE installed period.
-		 if (dc_res == DCACHE_NONE &&
-		     max (extcmos(), max (extsize (), xmsmax ())) >=
-				WINENHEXTCRITICAL)
-			do_qcache (DCACHE_NONE);
-
-		 break;
-
-		default:
-		 break; 			// If unknown, ignore
-
-	  } // switch (dcache)
-
-} // test_qcache ()
 #endif // Not Move'em
 
 /*********************** GET_FILEDELTA **************************/
@@ -1033,72 +693,7 @@ static LINEDELTA *pEditCB;
 /******************** EDIT_BATSUB ************************/
 // process_stream () callback for applying STRIPMGR changes
 // to batch files.
-int edit_batsub (FILE *output, char *line, long streampos)
-{
-  LINEDELTA *pL;
-  char *psz;
-
-  if (!line) return (0); // Ignore EOF; we are here to take, not to give
-
-  // Check for any changes for this line
-  for ( pL = pEditCB;
-	pL && pL->dLine != (DWORD) streampos;
-	pL = pL->pNext) ; // for all LINEDELTA records
-
-  if (pL && (psz = strstr (line, pL->pszMatch))) {
-
-	if (pL->pszReplace) {
-
-	  *psz = '\0';  // Cut out the part we're replacing
-	  cfputs (line, output); // Dump start of line
-	  cfputs (pL->pszReplace, output); // Dump the replacement
-	  cfputs (psz + strlen (pL->pszMatch), output); // Dump what's left,
-				// including trailing LF
-
-	} // Replacing part of the line
-	// else swallow the line
-
-  } // Found a delta
-  else cfputs (line, output);
-
-  return (0);
-
-} // edit_batsub ()
 
 /******************** EDIT_BATFILES ***********************/
-void edit_batfiles (void)
-// If we got back any changes to batch files from STRIPMGR, apply
-// them before we make any other changes to batch files.
-{
-  FILEDELTA *pF;
-  char *pszInName, *pszOutName;
-  char fdrive[_MAX_DRIVE],fdir[_MAX_DIR],fname[_MAX_FNAME],fext[_MAX_EXT];
-
-  // We've already made our changes to CONFIG.SYS
-  for (pF = pFileDeltas; pF; pF = pF->pNext)
-    if (stricmp (pszInName = pF->pszPath, con_dpfne) &&
-	(pEditCB = pF->pLines)) {
-
-	// Set up the .add name and create the .dif and backup names
-	pszOutName = get_outname (pF);
-	process_stream (pszInName, pszOutName, edit_batsub);
-
-    } // For all files other than CONFIG.SYS with line deltas
-
-  // Set swap parameters for CONFIG.SYS, StartupBat, and MAX.PRO
-  pF = get_filedelta (con_dpfne);
-  pF->swap1 = CopyBoot;
-
-  // We won't attempt to copy StartupBat to alternate drive unless
-  // it's in the root directory.
-  pF = get_filedelta (StartupBat);
-  _splitpath (pF->pszPath, fdrive, fdir, fname, fext);
-  if (!strcmp (fdir, "\\")) pF->swap1 = CopyBoot;
-
-  pF = get_filedelta (pro_dpfne);
-  pF->swap1 = CopyMax1;
-  pF->swap2 = CopyMax2;
-
-} // edit_batfiles ()
 
 

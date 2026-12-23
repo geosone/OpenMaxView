@@ -96,78 +96,14 @@ char *keyword_part (CFGTEXT *p)
 /********************************* PATH_PART *******************************/
 // Returns the path part of a DEVICE, INSTALL, or SHELL= statement
 // If it's 386LOAD, skip to the prog= argument.
-char *path_part (CFGTEXT *p)
-{
-  char buff[512], *tok1, *tok2, *postp, *lf;
-  char	fndrive[_MAX_DRIVE],
-	fndir[_MAX_DIR],
-	fname[_MAX_FNAME],
-	fext[_MAX_EXT];
-
-  strncpy (buff, p->text, sizeof(buff)-1);
-  buff[sizeof(buff)-1] = '\0';
-  if (lf = strchr (buff, '\n')) *lf = '\0'; // Clobber trailing LF
-  tok1 = strtok (buff, ValPathTerms);
-  tok2 = strtok (NULL, ValPathTerms);
-
-  if (	tok1 && tok2 &&
-	(!strnicmp (tok1, "device", 6) ||
-	 !stricmp (tok1, "install") ||
-	 !stricmp (tok1, "shell")               )       ) {
-	postp = strstr (p->text, tok2) + strlen (tok2);
-	_splitpath (tok2, fndrive, fndir, fname, fext);
-	if (!stricmp (OEM_LoadBase, fname)) {
-	  // Find the PROG=
-	  strncpy (buff, postp, sizeof (buff)-1);
-	  buff[sizeof(buff)-1] = '\0';
-	  strlwr (buff);
-	  if (postp = strstr (buff, "prog=")) {
-	    tok2 = postp+5;
-	  } // Found PROG= in 386LOAD line
-	} // It's 386LOAD
-	strcpy (mwork2, tok2);
-	return (mwork2);
-  } // Device or INSTALL statement
-  else	return (NULL);
-
-} // path_part ()
 
 /********************************* FNAME_PART *****************************/
 // Returns the file basename.ext part of a DEVICE= or INSTALL= statement
 // If it's 386LOAD, skip to the prog= argument.
-char *fname_part (CFGTEXT *p)
-{
-  char	*pathp,
-	fndrive[_MAX_DRIVE],
-	fname[_MAX_FNAME],
-	fext[_MAX_EXT];
-
-  if (pathp = path_part (p)) {
-	_splitpath (pathp, fndrive, mwork2, fname, fext);
-	sprintf (mwork2, "%s%s", fname, fext);
-	return (mwork2);
-  }
-  else	return (NULL);
-
-} // fname_part ()
 
 /********************************* PRO_PART *******************************/
 // Returns the pathname of the pro= file on the command line (if any).
 // If none found, returns NULL.
-char *pro_part (CFGTEXT *p)
-{
-  char	buff[512];
-  char	*ppro, *newln;
-
-  strncpy (buff, p->text, sizeof(buff)-1);
-  buff[sizeof(buff)-1] = '\0';
-  strlwr (buff);
-  if (ppro = strstr (buff, "pro="))     ppro += 4;
-  if (newln = strchr (ppro, '\n'))      *newln = '\0';
-
-  return (ppro);
-
-} // pro_part ()
 
 //******************************** ARCHIVE ***********************************
 // Construct an archive filename using the supplied extent number and return
@@ -212,30 +148,6 @@ int	len;
 
 #if REDUIT
 //****************************** CALC_CRCINFO **********************************
-void	 calc_crcinfo ( void )
-{
-	 unsigned long result;
-
-// Set various variables
-	 MAXPRES();
-// Set bcfsys and mcasys
-	 bcfsys = Is_BCF();
-	 mcasys = Is_MCA();
-
-// Get BIOS CRC
-	 if (!MaxInst && Is_VM ())
-		BIOSCRC = GETBCRC();
-	 else {
-	   result = Get_BIOSCRC ();
-	   if (HIWORD(result)) {
-		BIOSCRC = LOWORD(result);
-	   }
-	   else {
-		BIOSCRC = 0;
-	   }
-	 } // We're in real mode or MAX is present
-
-} // End calc_crcinfo
 #endif
 
 //***************************** ADJUST_PFNE ************************************
@@ -284,340 +196,23 @@ int	 adjust_pfne ( char *pfne, char dfltdrv, WORD Mask )
 // Note that we first change to the STRIPMGR drive/directory so
 // we don't run out of command line.
 // We'll regain control when we're reinvoked with the /Y restorefile option.
-WORD	 exec_stripmgr ( char *dir)
-{
- WORD	rc;
- char	except[14];		// Space for ~ + max file basename + NULL
- char	*arglst[9];
- int	argidx = 0;		// Index into arglst[] for initialization
- int	i;
- FILE	*script;
-/***	Maximum possible contents of arglst:
-	"STRIPMGR.EXE", // 0: drive:\path\filename.exe
-	"d:",           // 1: drive
-	"/E",           // 2: Create script file
-	pszStripmgrOut, // 3: "STRIPMGR.OUT"
-	"/A",           // 4: /A
-	MultiBoot,	// 5: MultiBoot section name
-	except, 	// 6: ~*MAX
-	mwork2, 	// 7: stripmgr.lst
-	NULL		// 8: Terminator
-***/
-
-	// Tell the user what's happening
-	do_intmsg (MsgRunStripmgr);
-
-	// We've saved the startup drive/directory.  We'll restore
-	// it after we return from STRIPMGR.
-	chdrive (*dir); 	// Make it the current drive
-	if (dir[i=strlen(dir)-1] == '\\') dir[i] = '\0';
-	chdir (dir);		// Make it the current directory
-
-	do_backslash (dir);	// Restore the trailing backslash
-
-	arglst[argidx++] = STRIPMGR ".EXE";
-
-	arglst[argidx  ] = "?:";       // d:
-	arglst[argidx++][0] = boot_drive;
-
-	arglst[argidx++] = "/E";        // Create script file
-	arglst[argidx++] = pszStripmgrOut; // "STRIPMGR.OUT"
-
-	if (MultiBoot) {
-		arglst[argidx++] = "/A";
-		arglst[argidx++] = MultiBoot;
-	} // MultiBoot present
-
-	sprintf (arglst[argidx++] = except, "~%s", OEM_FileName);
-
-	arglst[argidx++] = STRIPMGR ".LST";
-
-	arglst[argidx] = NULL;		// Terminate the list
-
-	// Truncate the script file, and write the recall
-	// line to it.
-	script = cfopen (pszStripmgrOut, "w", 1);
-	cfprintf (script, "%s" OEM_INSTOVL " /Y " DOSNAME ".rcl\n", dir);
-	fclose (script);
-
-	// Create the restore file.
-	create_restore (dir);
-
-	// Unhook interrupts, but don't touch the screen...
-	endHelp ();	// Close INSTALL.HLP
-	end_input ();	// Restore Int 9
-	done2324 ();	// Restore Ints 23h and 24h
-	closehigh ();	// Unlink high DOS
-
-	// If we come back, something's wrong.
-	rc = execv (*arglst, arglst);
-
-	// To display our warning, we need to re-initialize the help system
-	inst2324 ();
-	set_video (FALSE);
-
-	do_error(MsgStripMgrErr,0,FALSE);
-	return_to_dos(0);
-
-	return ( rc );
-
-} // End exec_stripmgr
 
 //********************************* SCAN_MDA ***********************************
 // Check from B000-B800 in 4KB blocks for RAM.	The original offset is A000.
 // (B000 - A000)/4KB == 16, 16 + 32/4 == 24 ==> B800
-int scan_mda (void)
-{
-int	 i;
-WORD	 strt_para;
-unsigned char far *p;
-PROTEXT  *proptr;
-char	 buff[256];
-char	 *keyword, *arg1, *arg2;
-DWORD	 rstart, rend;
-int	 starti,endi;
-
-	 if ( ( p = _RAMSCAN () ) != NULL ) {
-		// In case MAX is installed but not currently active,
-		// get any RAM and USE statements from the profile and
-		// mask off the corresponding bytes in p[].
-		// This ensures we won't blow away a RAM statement in
-		// the monochrome area (e.g. Cabletron NIC) or duplicate
-		// existing USE= statements.
-		for (i=0; i < sizeof(UseRam)/sizeof(UseRam[0]); i++) {
-		  for (proptr = MaxPro; proptr; proptr = proptr->next) {
-			if (MultiBoot && proptr->Owner != ActiveOwner &&
-						proptr->Owner != CommonOwner)
-				continue; // Ignore this line if it's not ours
-			strcpy (buff, proptr->text);
-			if (keyword = strpbrk (buff, QComments))
-				*keyword = '\0';
-			keyword = strtok (buff, CfgKeywordSeps);
-			arg1 = strtok (NULL, CfgKeywordSeps);
-			arg2 = strtok (NULL, CfgKeywordSeps);
-			if (keyword && !stricmp (keyword, UseRam[i]) && arg1 &&
-				arg2) {
-			  sscanf (arg1, "%lx", &rstart);
-			  sscanf (arg2, "%lx", &rend);
-			  if ((rstart >= 0xB000 || rend > 0xB000) &&
-				rend > rstart) {
-			    starti = (int) ((max (rstart, 0xB000) - 0xA000) / 0x0100);
-			    endi = (int) ((min (rend-1, 0xFFFFL) - 0xA000) / 0x0100);
-			    while (starti <= endi) p[starti++] |= 0x01;
-			  } // It's a valid range infringing on the MDA
-			} // Got a USE or RAM statement
-		  } // for all lines in profile
-		} // For USE, RAM statements
-
-		 for ( i = 16, strt_para = 0xB000;
-		       i < 16 + 32/4;
-		       i++, strt_para += 0x0100 )
-		 {
-			if ( !(p[i] & 0x01 ) ) { // Then we've got a hole
-				if ( cnt_mono != 0
-				  && mono_mem[cnt_mono - 1].end_blk ==
-				     strt_para ) {
-					mono_mem[cnt_mono - 1].end_blk += 0x0100;
-				} else {
-					mono_mem[cnt_mono].strt_blk = strt_para;
-					mono_mem[cnt_mono].end_blk = strt_para + 0x0100;
-					cnt_mono ++;
-				}
-			}
-		 }
-	 }
-
-	 return (cnt_mono);
-
-}//End of scan_mda routine
 
 //********************************* EXEC_MAXIMIZE ******************************
-void	 exec_maximize (char *optlist)
-// If optlist is specified, build a complete MAXIMIZE /... line
-{
- char	mwork1[MAXPATH+1];
- char	*arglst[] = {
-	NULL,		// 0: drive:\path\filename.exe (mwork1)
-	"/d:",          // 1: drive
-	"/C",           // 2: color switch (default to color)
-	NULL,		// 3: Space for /V or /Z
-	NULL,		// 4: Space for /Z or recall string
-	NULL,		// 5: Space for recall string
-	NULL,		// 6: Space for /Kd
-	NULL,		// 7: Space for /A
-	NULL,		// 8: MultiBoot section to process
-	NULL		// 9: Terminator
-	};
-int	argptr=3;
-
-	 arglst[0] = mwork1;	// (OpenWatcom: no auto address in initializer)
-// Capture just the startup drive letter in a string
-	 arglst[1][1] = boot_drive;
-
-	 if ( ScreenType == SCREEN_MONO )
-		strcpy ( arglst[2], "/B" );
-
-	 if (!GraphicsLogo)
-		arglst[argptr++] = "/V";
-
-	 if (RecallString) {
-		arglst[argptr++] = "/Z";
-		arglst[argptr++] = RecallString;
-	 } // RecallString not NULL
-
-#ifdef STACKER
-	 if (SwappedDrive > 0) {
-		arglst[argptr++] = make_stackopts ();
-	 } // Drive swapping in effect
-#endif // ifdef STACKER
-
-	 if (MultiBoot) {
-		arglst[argptr++] = "/A";
-		arglst[argptr++] = MultiBoot;
-	 } // RecallString not NULL
-
-	 // Setup name of executable to run
-	 sprintf (mwork1, "%sMAXIMIZE.EXE", dest_subdir);
-
-	 if (optlist) {
-		int i;
-
-		for (i=0; arglst[i]; i++) {
-			if (i)	strcat (optlist, " ");
-			else	optlist[0] = '\0';
-			strcat (optlist, arglst[i]);
-		} // for all options
-	 }
-	 else {
-
-		reset_video ();
-
-		execv ( mwork1, 	// d:\path\filename.ext
-			arglst);	// Command list
-		error ( -1, MsgMAXExecFail);
-
-	 } // No option list building; execute MAXIMIZE now.
-
-} // End exec_maximize
 
 #if REDUIT
 //****************************** PROFILE_ADD ***********************************
-void	 profile_add ( void )
-{
-FILESTRUC temp;
-char	 *buffer;
-
-	 buffer = get_mem (MAXPATH+1+strlen(MsgBcfFind));
-	 do_backslash ( dest_subdir );
-	 sprintf ( buffer, "%sprofile.add", dest_subdir );
-	 temp.fname = buffer;
-
-	 if ( -1 != ( temp.fhandle = open (temp.fname,
-		O_BINARY|O_WRONLY|O_CREAT|O_TRUNC, S_IREAD | S_IWRITE ) ) ) {
-		 if ( bcfsys ) {
-			if ( BIOSCRC && !access ( bcf_dpfne, 0 ) ) {
-				bcf_fnd = YES;
-				sprintf ( buffer, MsgBcfFind,
-					OEM_ProdFile, bcf_dpfne,
-					OEM_ProdFile);
-			} else {
-				sprintf ( buffer, MsgNoBcf, BIOSCRC );
-			}
-		 } else {
-			sprintf ( buffer, MsgNoBcfSys );
-		 }
-		 if ( -1 == ( write ( temp.fhandle, buffer, strlen ( buffer ) ) ) ) {
-			error ( -1, MsgFileRwErr, temp.fname );
-		 }
-		 close ( temp.fhandle );
-		 my_free ( buffer );
-
-	 } else {
-		 error ( -1, MsgFileRwErr, temp.fname );
-	 }
-} // End of profile_add
 #endif
 
 /******************************** NOT_MSDOS *********************************/
 // TRUE on the DR-DOS kernels (Enhanced DR-DOS, SvarDOS) and FreeDOS:
 // INT 21h AX=4452h answers 10xxh, AX=33FFh returns the FreeDOS kernel name
-static int not_msdos (void)
-{
-  int other = 0;
-
-  { _asm {
-	mov	ax,0x4452
-	stc
-	int	0x21
-	jc	short NOTDR
-	and	ax,0xFF00
-	cmp	ax,0x1000
-	jne	short NOTDR
-	mov	other,1
-NOTDR:
-	mov	ax,0x33FF
-	xor	dx,dx
-	int	0x21
-	or	dx,dx
-	jz	short NOTFD
-	mov	other,1
-NOTFD:
-  } }
-  return (other);
-} // not_msdos ()
 
 /******************************** CHECK_SHELL_SUB ***************************/
 // Process lines for check_shell()
-int	check_shell_sub (CFGTEXT *p)
-{
-  char	buff[512];
-  char	fdrive[_MAX_DRIVE],
-	fdir[_MAX_DIR],
-	fname[_MAX_FNAME],
-	fext[_MAX_EXT];
-  char	*keyword,*progname,*preload, *reload;
-
-  if (	!stricmp (keyword_part (p), "shell") &&
-	!stricmp (fname_part (p), "command.com")) {
-
-	// The reload path is for MS-DOS' COMMAND.COM; SvarDOS' shell (SvarCOM)
-	// rejects it ("Invalid parameter"): not on the DR-DOS/FreeDOS kernels
-	if (not_msdos ()) return (0);
-
-	// Check for COMSPEC reload path specified
-	strncpy (buff, p->text, sizeof(buff)-1);
-	buff[sizeof(buff)-1] = '\0';
-	keyword = strtok (buff, ValPathTerms);
-	progname = strtok (NULL, ValPathTerms);
-
-	// To check for a reload path, we need to look at the
-	// raw SHELL= line.  strtok() will render expressions like
-	//	SHELL=c:\command.com/p
-	// meaningless.
-	for (	reload = preload = strstr (p->text, progname) +
-			strlen (progname);
-		reload && strchr (" \t", *reload); reload++) ;
-
-	if (!reload || *reload == '/') {
-
-		char savechar;
-
-		_splitpath (path_part (p), fdrive, fdir, fname, fext);
-		savechar = *preload;
-		*preload = '\0';
-		do_backslash (fdir);
-		sprintf (buff, "%s %s%s%c%s", p->text, fdrive, fdir,
-			savechar, preload+1);
-		my_free (p->text);
-		p->text = str_mem (buff);
-
-	} // No COMSPEC reload path specified
-
-  } // Statement is SHELL=COMMAND.COM
-
-  return (0);
-
-} // check_shell_sub ()
 
 //******************************* CHECK_SHELL **********************************
 // Make sure that the SHELL statement, if it exists, has a second path
@@ -626,10 +221,6 @@ int	check_shell_sub (CFGTEXT *p)
 // of the filler pattern corrupting the transient portion.  There's
 // probably some DOS version out there that doesn't properly reload
 // COMMAND.COM unless the reload path is specified...
-void	check_shell (void)
-{
-	(void) walk_cfg (CfgSys, check_shell_sub);
-} // End check_shell
 
 /********************* WRITEFILES *****************************************/
 // Write the CONFIG.SYS and 386MAX.PRO in memory to CONFIG.ADD and 386MAX.ADD
@@ -736,69 +327,6 @@ unsigned int warn_b8 ( void )
 // Read DOSHELP.ADD from the MAX/Move'EM directory.
 // Parse lines and allocate DosHelpText.
 // Return number of HELP ITEMS read (not lines - some items have >1 lines)
-int read_doshelp (void)
-{
- char buff[256],buff2[256];
- FILE *helpadd;
- unsigned int i,blen,b2len,linecount;
-
- sprintf (buff, "%sDOSHELP.ADD", dest_subdir);
- if ((helpadd = cfopen (buff, "r", 0)) == NULL)
-	return (0);
-
- // First, count all the lines that don't begin with ' ', '\t' or '@'.
- for (linecount = 0; cfgets (buff, sizeof (buff)-1, helpadd) != NULL; )
-  if (*buff && strchr (" \t@", *buff) == NULL)
-	linecount++;
-
- if (!linecount ||
-     (DosHelpText = (char **) malloc (sizeof (char *) * linecount)) == NULL) {
-	fclose (helpadd);
-	return (linecount);
- } // linecount == 0
-
- // Go back to the beginning and read them in for real.
- fseek (helpadd, 0L, SEEK_SET);
- memset (*DosHelpText, linecount * sizeof (char *), 0);
-
- i = b2len = 0;
- while (cfgets (buff, sizeof(buff)-1, helpadd)) {
-
-	if (!strchr ("@\n", buff[0])) {
-
-	 blen = strlen (buff);
-
-	 if (strchr (" \t", buff[0])) { // Add to previous
-	  // Ensure we don't overrun buff2
-	  blen = min (sizeof (buff2) - 1 - b2len, blen);
-	  strncat (buff2, buff, blen);
-	  // If truncated, ensure it has an end
-	  buff2 [blen + b2len] = '\0';
-	  b2len = strlen (buff2);	// Save length
-	 } // Concatenate
-
-	 else { 			// New item
-	  if (b2len) {
-		DosHelpText [i++] = str_mem (buff2);
-		buff2 [0] = '\0';
-	  }
-	  b2len = strlen (strcpy (buff2, buff));
-	  if (i >= linecount)
-		break;
-	 } // New item
-
-	} // Ignore comments and blank lines
-
- } // !EOF
-
- if (b2len)
-	DosHelpText [i++] = str_mem (buff2);
-
- fclose (helpadd);
-
- return (linecount);
-
-} // read_doshelp ()
 
 #ifdef STACKER
 /************************** CHECK_ALTSUB *************************************/

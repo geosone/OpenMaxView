@@ -264,159 +264,16 @@ char cfg_flag (char *pathname)
 // last line in a section owned by NewOwner and insert the
 // new line there.  If there are no sections owned by NewOwner,
 // create one.
-void add2maxpro (BYTE NewOwner, char *line, ...)
-{
-  va_list arg_ptr;
-  PROTEXT *p, *pn, *n, *n2;
-  char buff[256],tokn1[128];
-  char *sectname;
-  int is_header = 0;
-  static BYTE LastOwner = 0; // None parsed yet
-  SECTNAME *SRec;
-
-  // Make sure we have a valid default for the start of the profile
-  if (!LastOwner) LastOwner = CommonOwner;
-
-  va_start (arg_ptr, line);
-  vsprintf (buff, line, arg_ptr);
-//  if (MultiBoot) {	// Check for headers in profile even if no MenuItems
-	sscanf (buff, "%80s", tokn1);
-	if (tokn1[0] == '[' && (sectname = strtok (tokn1, "[]"))) {
-	  is_header = 1;
-	  if (SRec = find_sect (sectname)) {
-	    LastOwner = SRec->OwnerID;
-	  } // Found section in CONFIG.SYS
-	  else LastOwner = 0xff; // It's a bogus section name with a bogus owner
-	} // Line is a valid section header
-//  } // MultiBoot is in effect; check for a section header
-
-  // Find a home for the new line.  If a section was specified,
-  // find the last non-blank line of the first block owned by the section
-  // specified.  If not found and line is not a section header,
-  // append a section header and the line specified to the end
-  // of the file.
-  for ( p = NULL, pn = MaxPro;
-	pn && pn->next && (// !MultiBoot || //
-			!NewOwner || // No section specified,
-			pn->Owner != NewOwner || // not in the section,
-			pn->next->Owner == NewOwner); // or not the end of it.
-							) {
-    pn = pn->next;
-    if (pn->text && pn->text[0] && pn->text[0] != '\n') p = pn;
-  } // for all lines
-
-  n = get_mem (sizeof (PROTEXT));
-  n->text = str_mem (buff);
-
-  // Save a pointer to the last line we're adding
-  n2 = n;
-
-  if (NewOwner) {
-
-	n->Owner = NewOwner;
-
-	// If we're starting from scratch, we'll put in an explicit
-	// [common] at the top if NewOwner == CommonOwner.
-	if (//	MultiBoot && // May have sections even if not MultiConfig
-		!is_header &&
-		(!pn || pn->Owner != NewOwner) &&
-		(SRec = find_ownsect (NewOwner))	) {
-
-	  // If the section exists, the line we're adding
-	  // isn't a header, and we didn't find the section,
-	  // create one.
-	  sprintf (buff, "\n[%s]\n", SRec->name);
-	  n = get_mem (sizeof (PROTEXT));
-	  n->text = str_mem (buff);
-	  n->Owner = NewOwner;
-	  n->next = n2;
-	  n2->prev = n;
-	  p = pn;
-
-	} // No matching section found; add to end of file
-
-  } // NewOwner specified
-  else {
-	n->Owner = LastOwner;
-	p = pn;
-  } // If we're adding sequentially, always use the last one
-
-  // If we didn't find a non-blank line, use the EOF
-  if (!p) p = pn;
-
-  if (p) n2->next = p->next;
-// else n2->next = NULL; // Initialized by get_mem()
-
-  n->prev = p;
-  if (p)	p->next = n;
-  else		MaxPro = n;
-  if (n2->next) n2->next->prev = n2;
-
-} // add2maxpro ()
 
 /*************************** FIND_PRO **************************************/
 // Find profile line containing specified keyword and optional args in a
 // Multiboot section we own.  If not found, return NULL.
-PROTEXT *find_pro (char *keyword, char *arg1, char *arg2)
-{
-  PROTEXT *p;
-  char buff[512];
-  char *tok1, *tok2, *tok3, *semicol;
-
-  for (p = MaxPro; p; p = p->next) {
-	if (/* MultiBoot && */ /* CommonOwner == ActiveOwner if no MenuItems */
-	    p->Owner != ActiveOwner && p->Owner != CommonOwner)
-		continue; // Ignore this line if it's not ours
-	strcpy (buff, p->text);
-	if (semicol = strpbrk (buff, QComments))       *semicol = '\0';
-	tok1 = strtok (buff, CfgKeywordSeps);
-	tok2 = strtok (NULL, CfgKeywordSeps);
-	tok3 = strtok (NULL, CfgKeywordSeps);
-	if (tok1 && !stricmp (tok1, keyword)) {
-	  if (	(!arg1 || (tok2 && !stricmp (tok2, arg1))) &&
-		(!arg2 || (tok3 && !stricmp (tok3, arg2)))	) break;
-	} // keyword matched
-  } // for all lines in profile
-
-  return (p);
-
-} // find_pro ()
 
 /*************************** FIND_COMMENT **********************************/
 // Find comment matching the first n characters of s
-PROTEXT *find_comment (char *s, int n)
-{
-  PROTEXT *p;
-
-	for (p = MaxPro; p; p = p->next) {
-
-	  if (/* MultiBoot && */ /* ActiveOwner == CommonOwner if no MenuItems*/
-		p->Owner != ActiveOwner &&
-		p->Owner != CommonOwner) continue;
-
-	  if (!strnicmp (p->text, s, n)) break;
-
-	} // for all lines in profile
-
-  return (p);
-
-} // find_comment ()
 
 /*************************** REMOVE_PRO ************************************/
 // Remove line containing specified keyword (and optional args).
-void remove_pro (char *keyword, char *arg1, char *arg2)
-{
-  PROTEXT *p;
-
-  if (p = find_pro (keyword, arg1, arg2)) {
-    if (p->prev)	p->prev->next = p->next;
-    else		MaxPro = p->next;
-    if (p->next)	p->next->prev = p->prev;
-    my_free (p->text);
-    my_free (p);
-  } // Found line to remove
-
-} // remove_pro ()
 
 /**************************** IS_EXCEPTION **********************************/
 // Check specified device pathname.  If the IOCTL name is in the exception
@@ -426,304 +283,17 @@ void remove_pro (char *keyword, char *arg1, char *arg2)
 // driver).
 // We only call this function AFTER we've ascertained that this is NOT
 // our OEM_FileName driver, nor is it listed in INSTALL.CFG.
-int	is_exception (char *pathname)
-{
-  char	fdrive[_MAX_DRIVE],
-	fdir[_MAX_DIR],
-	fname[_MAX_FNAME],
-	fext[_MAX_EXT];
-  union {
-	EXEHDR_STR exe_hdr;
-	DRVHDR_STR dev_hdr;
-  }	drv_buffer;
-  int	fh;
-  int	ret = 0;
-  char	**exception;
-  static int emmfound = 0;
-
-  if (	!emmfound &&
-	!access (pathname, 0) &&
-	(fh = open (pathname, O_BINARY|O_RDONLY)) != -1) {
-
-    if (read (fh, &drv_buffer, sizeof (drv_buffer)) != -1) {
-
-	if (	drv_buffer.exe_hdr.exe_sign == 0x5a4d ||
-		drv_buffer.exe_hdr.exe_sign == 0x4d5a) {
-	  if (	lseek (fh, ((DWORD) drv_buffer.exe_hdr.exe_hsiz) << 4,
-							SEEK_SET) == -1L ||
-		read (fh, &drv_buffer, sizeof (drv_buffer)) == -1)
-			goto IS_EXCEPT_CLOSE;
-	} // EXE header found
-
-	// Now we should have the actual device header.  Check for a character
-	// device.  Allow only one matching either of the following criteria:
-	// A. The IOCTL name is all 0's and there's an EMM in the name.
-	// B. The IOCTL name is in our exception list.
-	if (drv_buffer.dev_hdr.attr & 0x8000) {
-	  _splitpath (pathname, fdrive, fdir, fname, fext);
-	  strlwr (fname);
-	  if (	strstr (fname, "emm") &&
-		!memcmp (drv_buffer.dev_hdr.name, "\0\0\0\0\0\0\0\0",
-					sizeof (drv_buffer.dev_hdr.name))) {
-		emmfound++;
-	  } // EMM in name with all 0's in IOCTL name
-	  else {
-	    for (exception = EXCPTN_LIST; *exception; exception++)
-	      if (!strnicmp (drv_buffer.dev_hdr.name, *exception, 8)) {
-		emmfound++;
-		break;
-	      } // Matched an exception
-	  } // Check exception list
-
-	  if (emmfound) ret = 1;	// Skip this one
-
-	} // It's a character device
-
-    } // Read device header OK
-
-IS_EXCEPT_CLOSE:
-    close (fh);
-
-  } // File exists and was opened OK
-
-  return (ret);
-
-} // is_exception ()
 
 /**************************** EDIT_CONFIG_SUB *******************************/
 // Look for an OEM_FileName or OEM_OldName line in CONFIG.SYS.	Also troll
 // for the first line that must come after us.
-int	edit_config_sub (CFGTEXT *p)
-{
-  char	*tmp;
-  int	foundmax;
-  char	fdrive[_MAX_DRIVE],
-	fdir[_MAX_DIR],
-	fname[_MAX_FNAME],
-	fext[_MAX_EXT],
-	*device_name, *profile_name, *prepro;
-  char	buffer[512], buff2[32];
-  FILE	*maxpro;
-  FILEDELTA *pF;
-
-  if (!stricmp (keyword_part (p), "device")) {
-
-    foundmax = 0;
-    if (!MAXLine) {
-	_splitpath (path_part (p), fdrive, fdir, fname, fext);
-
-	if (!stricmp (tmp = fname_part (p), OEM_FileName))	foundmax = 1;
-	else if (!stricmp (tmp, OEM_OldName)) {
-
-	  foundmax = 1;
-
-	  // We need to reconstruct the filename part of the line
-	  strcpy (fext, strchr (OEM_FileName, '.'));
-	  memset (fname, 0, sizeof(fname));
-	  strncpy (fname, OEM_FileName, strlen(OEM_FileName)-strlen(fext));
-
-	  // Now reconstruct the CONFIG.SYS line with identical leading
-	  // space, DEVICE =, and trailing arguments.
-	  strcpy (buffer, p->text);
-
-	  if (device_name = strstr (buffer, path_part (p))) {
-
-		*device_name = '\0'; // Clobber it
-
-	  } // Found original device name
-	  else {
-
-		strcpy (buffer, "Device = ");
-
-	  } // Didn't find device name (???)
-
-	  _makepath (&(buffer [strlen (buffer)]), fdrive, fdir, fname, fext);
-	  strcat (buffer, strpbrk (strstr (p->text, path_part (p)),
-		ValPathTerms));
-	  free (p->text);
-	  p->text = str_mem (buffer);
-
-	} // Device=386max.sys found but installing Bluemax.sys (or vice versa)
-
-	if (foundmax) {
-	  MAXLine = p;
-	  device_name = strstr (p->text, path_part (p)); // c:\386max\386max.sys
-	  prepro = strpbrk (device_name, ValPathTerms); // " RAM=xxxx PRO=..."
-	  if (!(profile_name = pro_part (p))) {
-		sprintf (pro_dpfne, "%s%s%s.pro", fdrive, fdir, fname);
-	  } // No profile defined
-	  else {
-		strcpy (pro_dpfne, profile_name);
-	  } // Pre-existing profile found
-	  adjust_pfne (pro_dpfne, (char) (
-#ifdef STACKER
-			(SwappedDrive > 0 &&
-				MaxConfig != '\0') ? MaxConfig :
-#endif
-							*fdrive),
-				(short) (ADJ_DRIVE | ADJ_PATH | ADJ_FNAME) );
-	  if (access (pro_dpfne,0)) add2maxpro (0, ProCreate);
-
-	  // This is where pro_dpfne has been found.  We need to add it
-	  // to our list of file deltas.
-	  pF = get_filedelta (pro_dpfne);
-
-	  for ( prepro = strtok (prepro, " \t\n");
-		prepro;
-		prepro = strtok (NULL, " \t\n")) {
-	    if (strnicmp (prepro, "pro=", 4)) {
-		sprintf (buffer, "%s\n", prepro);
-		add2maxpro (0, buffer);
-	    } // Not pro= (which we already parsed out)
-	  } // for all options on CONFIG.SYS line
-
-	  if (maxpro = cfopen (pro_dpfne, "r", 0)) {
-	    pro_fnd = 1;
-	    while (cfgets (buffer, sizeof(buffer)-1, maxpro)) {
-		add2maxpro (0, buffer);
-	    } // while not EOF
-	    fclose (maxpro);
-	  } // Profile opened successfully
-
-	  *device_name = '\0';          // Terminate "   device = " part
-	  sprintf (buffer, "%s%s%s%s%s pro=%s\n", p->text,
-				fdrive, fdir, fname, fext,
-				pro_dpfne);
-	  my_free (p->text);
-	  p->text = str_mem (buffer);
-	} // Found a 386MAX line
-
-    } // 386MAX/BlueMAX line not found yet
-
-    if (!InsertLine && !foundmax) {
-
-      // If this line is a device not listed in INSTALL.CFG, save it
-      switch (cfg_flag (path_part (p))) {
-	case 'p':               // Load after this one if not installed on boot
-	  sprintf (buff2, "%c:\\*.*", boot_drive);
-	  strcpy (buffer, drv_path);
-	  truename (buffer);
-	  truename (buff2);
-	  if (buffer[0] == buff2[0]) goto CFGSUB_INSERT;
-	case 'd':               // Always load after this one
-	  goto CFGSUB_EXIT;
-#if MOVEM
-	case 'x':               // Move'EM only: XMS driver (HIMEM.SYS)
-	  MoveUMB = TRUE;
-	case 'm':               // Move'EM only: EMS hardware driver
-	  goto CFGSUB_EXIT;
-#endif // if MOVEM
-	default:
-	  break;
-      } // end switch ()
-
-      // Check for IOCTL names matching "EMMXXXX0" or "%INBRDAT", etc.
-      // If it's another EMS driver, STRIPMGR will blow it away...
-      if (is_exception (path_part (p))) goto CFGSUB_EXIT;
-
-CFGSUB_INSERT:
-      InsertLine = p;
-    } // InsertLine not set yet
-
-  } // It's a device= line
-  else if (!stricmp (keyword_part (p), "stacks")) {
-	char *tok2;
-
-	strcpy (buffer, p->text);
-	(void) strtok (buffer, ValPathTerms);
-	tok2 = strtok (NULL, ValPathTerms);
-	if (stricmp (tok2, "0")) {
-	  free (p->text);
-	  if (!StacksLine) StacksLine = str_mem ("Stacks=0,0\n");
-	  p->text = StacksLine;
-	} // Found STACKS not equal to 0
-	else if (!StacksLine) StacksLine = p->text;
-  } // It's a stacks= line
-
-CFGSUB_EXIT:
-  LastLine = p;
-
-  return (0);	// Keep on truckin'
-
-} // edit_config_sub ()
 
 /***************************** CHK_SMARTDRV_SUB ******************************/
 // Check line in CONFIG.SYS for SMARTDRV.SYS, QCACHE.WIN, or 386CACHE.WIN
 // and set flags appropriately.  While we're there, parse SMARTDRV.SYS line.
-int	chk_smartdrv_sub (CFGTEXT *p)
-{
-  char	*tok[10];
-  char	*args, *pathp;
-  char	buff[512];
-  int	i, ntok;
-
-  if (	!(dcache & DCACHE_ANYCACHE) &&
-	!stricmp (fname_part (p), "smartdrv.sys")) {
-
-    // Set cache found flag.  Default to no size specified.
-    dcache = DCACHE_SMARTDRV | DCF_SD_NOSIZE | (dcache & DCACHE_ANYFLAGS);
-
-    strncpy (buff, p->text, sizeof(buff)-1);
-    buff[sizeof(buff)-1] = '\0';
-
-    if (args = strstr (buff, pathp = path_part (p))) {
-	args += strlen (pathp); // Skip d:\path\smartdrv.sys
-	for (i=ntok=0; i<sizeof(tok)/sizeof(tok[0]); i++) {
-	  if (!(tok[i] = strtok (i ? NULL : args, " \t\n")))    break;
-	  ntok++;
-	} // parse all tokens in line
-	for (i=0; i<ntok; i++) {
-	  if (isdigit (tok[i][0])) {
-		if (dcache & DCF_SD_NOSIZE) {
-		  dcache &= ~DCF_SD_NOSIZE;	// Size is specified
-		  dcache_arg = atoi (tok[i]);
-		} // First SMARTDRV argument
-		else {
-		  if (dcache_arg2 = atoi (tok[i])) {
-			dcache |= DCF_SD_SETLEND;
-		  } // Lending argument was nonzero
-		} // Second SMARTDRV argument
-	  } // Numeric argument
-	  else if (!stricmp (tok[i], "/a")) {
-		dcache |= DCF_SD_EMS;
-	  } // EMS option
-	  else	;	// Unknown option
-	} // for all tokens parsed
-    } // path_part not null
-
-  } // Haven't found a cache, and this one is SMARTDRV.SYS
-  else if (	!stricmp (pathp = fname_part (p), QCACHE_WINF QCACHE_WINE) ||
-		!stricmp (pathp, OLDQCACHE QCACHE_WINE)) {
-	dcache |= DCF_SD_WIN;
-  } // Found DEVICE=QCACHE.WIN or 386CACHE.WIN
-
-  return (0);	// Keep on truckin'
-
-} // chk_smartdrv_sub ()
 
 /***************************** REMOVE_XBIOS ********************************/
 // Remove the first XBIOS.SYS driver we find in CONFIG.SYS
-int	remove_xbios (CFGTEXT *p)
-{
-
-  if (!stricmp (keyword_part (p), "device") &&
-	!stricmp (fname_part (p), "xbios.sys")) {
-	if (p->prev) {
-	  p->prev->next = p->next;
-	} // Previous entry exists
-	else {
-	  CfgSys = p->next;
-	} // This is the root entry
-	if (p->next) {
-	  p->next->prev = p->prev;
-	} // Next entry exists
-	my_free (p->text);
-	my_free (p);
-	return (1);	// We're done
-  } // Found XBIOS.SYS
-  else	return (0);	// Keep on truckin'
-
-} // remove_xbios ()
 
 #if !MOVEM
 static char *swapfmt = "%c%s" MAX_SWAPNAME;
@@ -737,50 +307,6 @@ static char *swapfmt = "%c%s" MAX_SWAPNAME;
 // suggesting for a SWAPFILE drive is a RAM drive.  The caller should
 // invoke save_dcvid() and rest_dcvid() around calls to cswapsub().
 // The directory must end in backslash.
-int cswapsub (char driveltr, char *directory)
-{
-	char testpath[128], *pszTemp;
-	int fh, len;
-	int res = 0;
-
-	putenv ("TMP="); /* Make sure tempnam() doesn't use existing TMP */
-
-	sprintf (testpath, swapfmt, driveltr, directory);
-	if (!access (testpath, 04))	res = 1; // Already readable
-	else {
-		if ((fh = open (testpath, O_RDWR|O_CREAT, S_IREAD|S_IWRITE)) == -1) {
-		  return (0); // Bad directory
-		} // Not a valid path
-		close (fh);
-		unlink (testpath);
-	} // Try to create it to see if it's a valid directory
-
-	sprintf (testpath, "%c%s", driveltr, directory);
-	// Clobber trailing backslash unless we're in the root directory
-	if ((len = strlen (testpath)) > 3) testpath[len-1] = '\0';
-	if (pszTemp = tempnam (testpath, "SWP")) {
-		strcpy (testpath, pszTemp);
-		free (pszTemp);
-	} // Got a temp name
-	else sprintf (testpath, "%c%sSWPTEST.$$$", driveltr, directory);
-
-	if (!res) {
-
-	  if ((fh = open (testpath, O_RDWR|O_CREAT, S_IREAD|S_IWRITE)) != -1) {
-		close (fh);
-		res = 1; // File can be created
-	  } // Created successfully
-
-	} // Try to create it
-
-	if (res) {
-	  if (dcache_active (testpath, 2048, 10) == DCACHE_NOWRITE) res = 0;
-	  unlink (testpath);
-	} // Check for a RAM drive
-
-	return (res);
-
-} // cswapsub ()
 #endif // not MOVEM
 
 #if !MOVEM
@@ -794,86 +320,6 @@ int cswapsub (char driveltr, char *directory)
 // If none are found, we'll add a comment to the profile.
 // The comment may already exist, so if we're successful we need to
 // remove it, and if we're not we won't add a duplicate.
-void	 check_swapfile (void)
-{
-	char temp[128];
-	char curdrive, bestdrive;
-	char *maxdir, *rootdir, *bestdir;
-	int  bestsize, cursize;
-	PROTEXT *p;
-	char *comment;
-
-	do_intmsg(MsgCheckSwap);
-
-	do_backslash (dest_subdir);
-	maxdir = dest_subdir + 1; // ":\386max\"
-	rootdir = ":\\";
-
-	// Fail all critical errors
-	set24_resp (RESP_FAIL);
-
-	// First check the destination directory.  If it has at least
-	// 8MB, put the swapfile there.
-	if (freeMB (dest_subdir[0]) >= 8) {
-	  bestdrive = dest_subdir[0];
-	  bestdir = maxdir;
-	} // Swapfile fits in MAX directory
-	else {
-	  bestdrive = '\0'; // No drive found
-	  save_dcvid (); // Save character at cursor position
-	  for (curdrive = (char) toupper (boot_drive), bestsize = 0;
-		curdrive <= 'Z';
-		curdrive++) {
-	    if ((cursize = freeMB (curdrive)) > bestsize) {
-		if (cswapsub (curdrive, maxdir)) {
-		  bestdir = maxdir;
-		  bestsize = cursize;
-		  bestdrive = curdrive;
-		} // Swap file can go in the MAX directory
-		else if (cswapsub (curdrive, rootdir)) {
-		  bestdir = rootdir;
-		  bestsize = cursize;
-		  bestdrive = curdrive;
-		} // Swap file can go in the root directory
-		// else there's probably no root directory entries free...
-	    } // Best size found so far
-	  } // Searching for a local drive with sufficient space
-	  rest_dcvid ();
-	} // Checking all drives for swapfile space
-
-	// Resume normal critical error handling
-	set24_resp (0);
-
-	// If we found a drive, we'll need to remove any comments we
-	// find matching our "; DPMI swap file not installed"
-	// If we didn't find a suitable drive, we won't add the comment
-	// if it's already there.
-	for (p = MaxPro; p; p = p->next) {
-	  if (/* MultiBoot && */ /* ActiveOwner==CommonOwner if no MenuItems */
-	      p->Owner != ActiveOwner && p->Owner != CommonOwner)
-		continue; // Ignore this line if it's not ours
-	  if (comment = strpbrk (p->text, QComments)) {
-		if (!strnicmp (comment, ProNoSwapfile, PRONOSWAP_NCMP)) {
-		  if (!bestdrive) return; // Don't need to add anything
-		  else {
-		    *comment = '\0'; // Clobber the comment
-		    for (--comment; comment >= p->text &&
-				strchr (" \t", *comment); comment--)
-			*comment = '\0'; // Clobber trailing whitespace
-		  } // Remove this comment
-		} // Comment matches
-	  } // found comments
-	} // for all lines in profile
-
-	// If we found a drive, put the SWAPFILE line in.
-	// Otherwise, add the "; DPMI swap file not installed"
-	if (bestdrive) {
-	  sprintf (temp, swapfmt, bestdrive, bestdir);
-	  add2maxpro (ActiveOwner, ProSwapfile, temp);
-	} // Found a drive
-	else add2maxpro (ActiveOwner, ProNoSwapfile);
-
-} // check_swapfile ()
 #endif // if not MOVEM
 
 
@@ -902,31 +348,6 @@ static void insert_cfg_after(CFGTEXT *p, char *text)
  * DR-DOS, SvarDOS) and FreeDOS report version 7 too, but know no NOAUTO and
  * load no HIMEM.SYS by themselves.  DR-DOS: INT 21h AX=4452h answers 10xxh;
  * FreeDOS: AX=33FFh returns the kernel name in DX:AX. */
-static int is_msdos7(void)
-{
-	int other = 0;
-
-	if (_osmajor < 7) return FALSE;
-	{ _asm {
-		mov	ax,0x4452
-		stc
-		int	0x21
-		jc	short NOTDR
-		and	ax,0xFF00
-		cmp	ax,0x1000
-		jne	short NOTDR
-		mov	other,1
-	NOTDR:
-		mov	ax,0x33FF
-		xor	dx,dx
-		int	0x21
-		or	dx,dx
-		jz	short NOTFD
-		mov	other,1
-	NOTFD:
-	} }
-	return !other;
-}
 
 /* DOS= in CONFIG.SYS (returns TRUE if changed):
  * - DOS=...UMB...: DOS would take all UMBs from 386MAX's XMS and leave
@@ -938,71 +359,6 @@ static int is_msdos7(void)
  *   whose first line is a [section]).  NOAUTO also stops the automatic
  *   IFSHLP.SYS of Windows 9x, so windir\IFSHLP.SYS (if there) is loaded by
  *   a DEVICE= line after 386MAX.SYS. */
-static int fix_dos_line(const char *windir)
-{
-	CFGTEXT *p, *maxline = NULL;
-	int found = FALSE, changed = FALSE, multi = FALSE, noauto = FALSE;
-	int ifshlp = FALSE, dos7 = is_msdos7();
-
-	for (p = CfgSys; p; p = p->next) {
-		char *t = p->text, *v, out[128], tok[32], low[128];
-		int no, lchanged = FALSE, lnoauto = FALSE;
-
-		while (*t == ' ' || *t == '\t') t++;
-		if (*t == '[') multi = TRUE;
-		strncpy(low, t, sizeof(low) - 1);
-		low[sizeof(low) - 1] = '\0';
-		strlwr(low);
-		if (strstr(low, "ifshlp.sys")) ifshlp = TRUE;
-		if (strstr(low, "386max.sys") && !maxline) maxline = p;
-		if (strnicmp(t, "dos", 3)) continue;
-		for (v = t + 3; *v == ' ' || *v == '\t'; v++) ;
-		if (*v != '=') continue;
-		found = TRUE;
-		/* copy the values without UMB */
-		sprintf(out, "%.*s", (int)(v + 1 - p->text), p->text);
-		for (v++, no = 0; *v && *v != '\n' && *v != '\r'; ) {
-			int k = 0;
-
-			while (*v == ' ' || *v == '\t' || *v == ',') v++;
-			while (*v && !strchr(" \t,\r\n", *v) && k < 31) tok[k++] = *v++;
-			tok[k] = '\0';
-			if (!k) break;
-			if (!stricmp(tok, "UMB")) { lchanged = TRUE; continue; }
-			if (!stricmp(tok, "NOAUTO")) lnoauto = TRUE;
-			if (no++) strcat(out, ",");
-			strcat(out, tok);
-		}
-		if (dos7 && !lnoauto) {
-			strcat(out, no++ ? ",NOAUTO" : "HIGH,NOAUTO");
-			lchanged = TRUE;
-			noauto = TRUE;
-		}
-		if (lchanged) {
-			if (!no) strcat(out, "HIGH");
-			strcat(out, "\n");
-			p->text = str_mem(out);
-			changed = TRUE;
-		}
-	}
-	if (!found && dos7 && !multi && CfgSys) {
-		insert_cfg_after(NULL, "DOS=HIGH,NOAUTO\n");
-		changed = noauto = TRUE;
-	}
-	/* NOAUTO: Windows 9x needs IFSHLP.SYS */
-	if (noauto && !ifshlp && windir && *windir) {
-		char path[128], line[160];
-
-		sprintf(path, "%s%sIFSHLP.SYS", windir,
-			windir[strlen(windir) - 1] == '\\' ? "" : "\\");
-		if (!access(path, 0)) {
-			sprintf(line, "DEVICE=%s\n", path);
-			insert_cfg_after(maxline, line);
-			changed = TRUE;
-		}
-	}
-	return changed;
-}
 
 //**************************** EDIT_CONFIG ************************************
 /* Open MaxView needs a FILES= of 40 or more in CONFIG.SYS (the DOS
@@ -1257,89 +613,16 @@ FILE	*batfile;
 
 /*************************** REMOVE_SMARTDRV *****************************/
 // If current line is DEVICE=smartdrv.sys, save as InsertLine
-int	remove_smartdrv (CFGTEXT *p)
-{
-  if (	!strnicmp (keyword_part (p), "device", 6) ) {
-    if (!stricmp (fname_part (p), "smartdrv.sys") ) {
-	InsertLine = p; // This is the line to replace
-	return (1);	// Return to sender
-    } // Line is DEVICE[high] = [d:\path]smartdrv.sys
-  } // Line is DEVICE[high]
-
-  return (0);	// Continue
-
-} // remove_smartdrv ()
 
 /*************************** FIND_CBUFFERS *******************************/
 // If buffers= is in a common area, find it so we can scatter it.
-int	find_cbuffers (CFGTEXT *p)
-{
-  if (!BuffersLine && p->Owner != ActiveOwner &&
-		!stricmp (keyword_part (p), "buffers")) {
-	BuffersLine = p; // Save for later
-	return (1);	// Return to sender
-  } // Line is first instance of BUFFERS=
-
-  return (0);	// Continue
-
-} // find_cbuffers ()
 
 /*************************** CHANGE_BUFFERS ******************************/
 // If Buffers= statement found, replace it with BUFFERS=QCACHE_BUF.  Also
 // set LastLine and InsertLine.
-int	change_buffers (CFGTEXT *p)
-{
-  char *parg, *pkey;
-
-  if (!stricmp (pkey = keyword_part (p), "buffers")) {
-	// Discard the old text; it might be multireferenced
-	// if we had to scatter BUFFERS= out of the common area
-	p->text = str_mem (p->text);
-	parg = strstr (p->text, pkey) + strlen (pkey);
-	parg += strspn (parg, ValPathTerms);
-	strcpy (parg, QCACHE_BUF "\n"); // It had BETTER be one character!
-	dcache |= DCF_SD_BUFF;		// Found BUFFERS=
-  } // Found BUFFERS=
-  else if (!strnicmp (pkey, "device", 6) &&
-	   !stricmp (fname_part (p), MAX_HARPO_EXE) && !InsertLine) {
-	InsertLine = p; // Insert before the first instance of ExtraDOS
-  } // Found DEVICE[high] = [d:\path\]extrados.max
-
-  // We'll be processing common and active lines.  Don't save a common
-  // line unless there's nothing else.
-  if (!MultiBoot || p->Owner == ActiveOwner || !LastLine) LastLine = p;
-
-  return (0);
-
-} // change_buffers ()
 
 /**************************** QUTIL_LABEL *******************************/
 // The :section->name label isn't in Qutil.BAT -- put it in before :end
-int qutil_label (FILE *fp, char *line, long streampos)
-{
-  char	buff[256];
-  char	*command;
-
-  if (line) {
-	strncpy (buff, line, sizeof(buff)-1);
-	buff[sizeof(buff)-1] = '\0';
-	// Skip over leading @; we can't use strtok() since it may be in the
-	// pathname (it is a valid filename component).
-	for (command = buff; *command && strchr (" \n\t@", *command); command++) ;
-	if ((command = strtok (command, ValPathTerms)) && probuf[0]) {
-	  if (command[0] == ':') {
-		if (!stricmp (command+1, "end")) {
-			cfputs (probuf, fp);
-			probuf[0] = '\0';
-		} // Found the end; put our label in
-	  } // Found a label
-	} // Got a command
-	cfputs (line, fp);
-  } // not EOF
-
-  return (0);
-
-} // qutil_label ()
 
 /************************** PROCESS_QUTIL *****************************/
 // Process QUTIL.BAT, which we can assume is in the following format:
@@ -1667,65 +950,6 @@ int place_qcache (FILE *fp, char *line, long streampos)
 // end of the file) we'll create a labeled section and stick it in.
 // We'll put the line after the label but before the first goto or
 // QCACHE, whichever comes first.
-int place_qutil (FILE *fp, char *line, long streampos)
-{
-  char	buff[256];
-  char	*command;
-
-  if (line) {
-	strncpy (buff, line, sizeof(buff)-1);
-	buff[sizeof(buff)-1] = '\0';
-	// Skip over leading @; we can't use strtok() since it may be in the
-	// pathname (it is a valid filename component).
-	for (command = buff; *command && strchr (" \n\t@", *command); command++) ;
-	if ((command = strtok (command, ValPathTerms)) && probuf[0]) {
-	  if (command[0] == ':') {
-		if (InSection && probuf[0]) {
-		  cfputs (probuf, fp);
-		  probuf[0] = '\0';
-		} // Unexpected new section; place our line
-		else if (!stricmp (command+1, MultiBoot)) {
-		  InSection = 1;
-		} // Found our label
-		else if (!stricmp (command+1, "end")) {
-		  // End label found
-		  cfprintf (fp, ":%s\n" /* :section1 */
-				"%s"    /* C:\386max\qmt ... */
-				"goto end\n", MultiBoot, probuf);
-		  probuf[0] = '\0';
-		} // Found the end; put our label and line in
-	  } // Found a label
-	  else if (!stricmp (command, "goto")) {
-		if (InSection && probuf[0]) {
-		  cfputs (probuf, fp);
-		  probuf[0] = '\0';
-		} // End of section
-		InSection = 0;
-	  } // End of a section
-	  else if (command && InSection) {
-		// If we're placing QMT after QCACHE is already there,
-		// make sure we come before QCACHE.  If it's QCACHE
-		// we're placing, we don't care.
-		_splitpath (command, wrkdrive, wrkdir, wrkname, wrkext);
-		if (!stricmp (wrkname, QCACHE) && probuf[0]) {
-		  cfputs (probuf, fp);
-		  probuf[0] = '\0';
-		} // Found QCACHE; put it in here
-	  } // Got a command; check for QCACHE
-	} // Got a command
-	cfputs (line, fp);
-  } // not EOF
-  else {
-    if (probuf[0]) {
-	cfputs (probuf, fp);
-	probuf[0] = '\0';
-    } // EOF and we didn't place it yet
-    InSection = 0;
-  } // EOF
-
-  return (0);
-
-} // place_qutil ()
 
 /************************** install_qmt () ***************************/
 // Put a c:\386max\qmt /{b|c} QUICK=1 line in AUTOEXEC.BAT.  We'll
@@ -1733,113 +957,18 @@ int place_qutil (FILE *fp, char *line, long streampos)
 // thing.
 // key is either RESP_YES for all sections or RESP_THIS for this
 // Multiboot section only.
-void install_qmt (KEYCODE key)
-{
-  FILEDELTA *pF;
-  char *pszInName;
-
-  pF = get_filedelta (StartupBat);
-
- // We need to cruise through AUTOEXEC.BAT twice.  First, we check for
- // QMT present.  If not found, we go through a second time, looking for
- // an unrecognized command to stick QMT in front of.
- sprintf (probuf, "%s" QMT " /%c QUICK=1\n", dest_subdir,
-		ScreenType == SCREEN_MONO ? 'B' : 'C');
-
- // If key == RESP_THIS, we need to add our line to QUtil.bat,
- // creating it if necessary.
- // probuf contains the QCACHE line.  If we are to put it in QUtil.bat,
- // (possibly creating QUtil in the process) we'll plunk it in there
- // now and construct a new probuf.  If Qutil is not already in
- // AUTOEXEC, we need to stick it in there.
- if (key == RESP_THIS) {
-	update_qutil (BT_QMT);
- } // Put QMT in this section only
-
- if (autox_fnd) {
-   reset_batch (key == RESP_THIS ? BT_QUTIL : BT_QMT);
-   if (!process_stream (pszInName = get_inname(pF), "nul", find_batline)) {
-	(void) process_stream (pszInName, get_outname (pF), place_qcache);
-   } // QMT not found in AUTOEXEC.BAT
-   clear_batch ();
- } // AUTOEXEC.BAT exists
- else {
-	FILE *fp;
-
-	(void) get_outname (pF); // AUTOEXEC.ADD or NULL
-	fp = cfopen (pF->pszOutput, "at", 1);
-	cfprintf (fp, probuf);
-	fclose (fp);
- } // No AUTOEXEC.BAT
-
-} // install_qmt ()
 
 /* MAXTEXT is enabled by default. MBPARSE has expanded shared device
  * sections before this edit; touch only the selected installation owner.
  * Normalize existing entries and suppress duplicates, including 386LOAD.
  * Use 386LOAD instead of DEVICEHIGH so this also works on DR-DOS and when
  * the installer leaves DOS UMB management to 386MAX. */
-void install_maxtext (int enabled)
-{
- CFGTEXT *p, *entry = NULL;
- char line[2*MAXPATH+256], path[MAXPATH+1], *name;
-
- strcpy (path, dest_subdir);
- sprintf (line, "%sMAXTEXT.SYS", path);
- if (enabled && access (line, 0)) return; /* reconfigure an older install */
-#ifdef STACKER
- if (SwappedDrive > 0 && MaxConfig) path[0] = MaxConfig;
-#endif
- sprintf (line, "Device=%s386LOAD.SYS PROG=%sMAXTEXT.SYS\n", path, path);
- for (p = CfgSys; p; p = p->next) {
-   if (MultiBoot && p->Owner != ActiveOwner && p->Owner != CommonOwner) continue;
-   name = fname_part (p);
-   if (!name || stricmp (name, "MAXTEXT.SYS")) continue;
-   if (enabled && !entry) {
-     /* Keep user-selected MODE/FONT options when normalizing the path. */
-     char *tail = p->text;
-     unsigned count, base;
-     while (*tail) {
-       if (!strnicmp(tail,"MAXTEXT.SYS",11) &&
-           (!tail[11] || tail[11]==' ' || tail[11]=='\t' ||
-            tail[11]=='\r' || tail[11]=='\n')) { tail += 11; break; }
-       tail++;
-     }
-     count = strcspn(tail,"\r\n");
-     base = strlen(line)-1; /* replace the generated newline */
-     if (count && base+count+2 >= sizeof(line)) { entry = p; continue; }
-     if (count) {
-       memcpy(line+base,tail,count);
-       line[base+count]='\n';
-       line[base+count+1]='\0';
-     }
-     entry = p;
-     p->text = str_mem (line);
-     p->ltype = ID_DEVICE;
-   } else {
-     p->text = str_mem ("REM MAXTEXT disabled by setup\n");
-     p->ltype = ID_REM;
-   }
- }
- if (!enabled || entry) return;
- p = add2cfg (MAXLine, MAXLine ? MAXLine->next : CfgSys, ActiveOwner);
- p->text = str_mem (line);
- p->ltype = ID_DEVICE;
-} // install_maxtext ()
 
 /************************** find_ramdisk () **************************/
 // Look for DEVICE=386DISK.SYS (also loaded high) and the last line
 // of the active section.
 static int RamDiskFound;
 
-int find_ramdisk (CFGTEXT *p)
-{
-  if (!stricmp (fname_part (p), RAMDISK_SYS)) RamDiskFound = 1;
-  if (!MultiBoot || p->Owner == ActiveOwner || !LastLine) LastLine = p;
-
-  return (0);	// Keep on truckin'
-
-} // find_ramdisk ()
 
 /************************** install_ramdisk () ***********************/
 // Put DEVICE=c:\386max\386DISK.SYS nnnn 512 512 /XMS at the end of
@@ -1849,183 +978,17 @@ int find_ramdisk (CFGTEXT *p)
 // in AUTOEXEC.BAT, which point TEMP and TMP to the RAM disk.  The
 // drive letter of 386DISK depends on the drivers before it, so RAMTEMP
 // looks for it at every boot.  MAXIMIZE loads 386DISK high later.
-void install_ramdisk (DWORD SizeK)
-{
-  char	cfg_dest[128];	// dest_subdir modified by MaxConfig
-  char	line[128];
-  CFGTEXT *p;
-  FILEDELTA *pF;
-
-  strcpy (cfg_dest, dest_subdir);
-#ifdef STACKER
-  if (SwappedDrive > 0 && MaxConfig)	cfg_dest[0] = MaxConfig;
-#endif
-
-  RamDiskFound = 0;
-  LastLine = NULL;
-  (void) walk_cfg (CfgSys, find_ramdisk);
-  if (!RamDiskFound) {
-	p = add2cfg (LastLine, LastLine ? LastLine->next : CfgSys, ActiveOwner);
-	if (!LastLine) LastLine = p;
-	sprintf (line, "Device=%s" RAMDISK_SYS " %lu 512 512 /XMS\n",
-						cfg_dest, SizeK);
-	p->text = str_mem (line);
-  } // No 386DISK.SYS yet
-
-  pF = get_filedelta (StartupBat);
-  sprintf (probuf, "%s" RAMTEMP " %s" RAMTEMP ".BAT\n"
-		"If exist %s" RAMTEMP ".BAT Call %s" RAMTEMP ".BAT\n",
-		dest_subdir, dest_subdir, dest_subdir, dest_subdir);
-
-  if (autox_fnd) {
-	(void) process_stream (get_inname (pF), get_outname (pF), place_qcache);
-  } // AUTOEXEC.BAT exists
-  else {
-	FILE *fp;
-
-	(void) get_outname (pF); // AUTOEXEC.ADD or NULL
-	fp = cfopen (pF->pszOutput, "at", 1);
-	cfprintf (fp, probuf);
-	fclose (fp);
-  } // No AUTOEXEC.BAT
-
-} // install_ramdisk ()
 
 /************************** add2cfg () *******************************/
 // Insert a new record into the CONFIG.SYS linked list.
 // If Multiboot is active, set ownership to the specified value.
 // If necessary, create a section header.
 // Return the address of the new record.
-CFGTEXT *add2cfg (CFGTEXT *prev, CFGTEXT *next, BYTE NewOwner)
-{
-  CFGTEXT *ret, *hdr;
-  BYTE PrevOwner, NextOwner;
-  SECTNAME *sect;
-  char buffer[80];
-
-  ret = get_mem (sizeof(CFGTEXT));
-  ret->prev = prev;
-  ret->next = next;
-  if (prev) {
-	prev->next = ret;
-	PrevOwner = prev->Owner;
-  } else {
-	CfgSys = ret;
-	PrevOwner = CommonOwner;
-  } // if (prev) / else
-  if (next) {
-	next->prev = ret;
-	NextOwner = next->Owner;
-  } // if next
-  else NextOwner = NewOwner;
-
-  ret->Owner = NewOwner;
-
-  if (MultiBoot) {
-	if (PrevOwner != NewOwner) {
-	  ret->Owner = PrevOwner; // Tell a lie
-	  if (next) next->Owner = PrevOwner;
-	  hdr = add2cfg (prev, ret, PrevOwner); // Insert new line before
-	  ret->Owner = NewOwner; // Retract nose
-	  if (next) next->Owner = NextOwner;
-	  sect = find_ownsect (NewOwner); // Find the section record
-	  sprintf (buffer, "\n[%s]\n", sect->name);
-	  hdr->text = str_mem (buffer);
-	} // Owner of previous line is different
-	if (NextOwner != NewOwner && next && next->ltype != ID_SECT) {
-	  ret->Owner = NextOwner; // Tell a lie
-	  hdr = add2cfg (ret, next, NextOwner); // Insert new line after
-	  ret->Owner = NewOwner; // Retract nose
-	  sect = find_ownsect (NextOwner);
-	  sprintf (buffer, "\n[%s]\n", sect->name);
-	  hdr->text = str_mem (buffer);
-	} // Owner of next line is different and is not already a section header
-  } // MultiBoot active
-
-  // Recalculate LastLine; we may have changed it
-  for (hdr = ret; hdr->next; hdr = hdr->next)
-	LastLine = hdr;
-
-  return (ret);
-
-} // add2cfg ()
 
 /************************** UPDATE_QUTIL ****************************/
 // Dump the contents of probuf to Qutil.bat (creating it if necessary)
 // and reset probuf to a qutil line to put in AUTOEXEC.BAT (if it's
 // not already there).
-void update_qutil (int btval)
-{
-	char *qutil_in;
-	int i;
-	SECTNAME *section; /* Current section to add to qutil.bat */
-	FILEDELTA *pF;
-	char qutil_path[MAXPATH];
-
-	pF = get_filedelta (StartupBat);
-
-	// Construct a path if none found
-	if (autox_fnd) {
-	  reset_batch (BT_QUTIL);
-	  (void) process_stream (get_inname (pF), "nul", find_batline);
-	  clear_batch ();
-	} // AUTOEXEC.BAT exists
-
-	if (!pQutil) {
-	  sprintf (qutil_path, "%s" QUTIL_BAT, dest_subdir);
-	  pQutil = get_filedelta (qutil_path);
-	} // Didn't find QUTIL line in AUTOEXEC.BAT
-	pF = pQutil;
-	qutil_in = get_inname (pF);
-
-	// Create the file if it doesn't already exist
-	qutil_fnd = !access (qutil_in, 0);
-	if (!qutil_fnd) {
-	  FILE *fnew;
-	  int i;
-
-	  fnew = cfopen (get_outname (pF), "wt", 1);
-	  fprintf (fnew, "echo off\n"
-			"goto %%CONFIG%%\n"
-			":%s\n"         /* :section1 */
-			"%s"            /* c:\386max\qcache ... */
-			"goto end\n", MultiBoot, probuf);
-	  // Create an empty section for each section in CONFIG.SYS
-	  for (section = FirstSect, i=0; i < MenuCount && section;
-				section = section->next, i++)
-	    if (stricmp (section->name, MultiBoot)) {
-		fprintf (fnew,	":%s\ngoto end\n", section->name);
-	    } // For all sections other than ours
-	  fprintf (fnew, ":end\n");
-	  fclose (fnew);
-	} // Create file
-	else {
-
-	  // The qutil.bat file may already have our boy in it, but it
-	  // wasn't present in AUTOEXEC.  Check to see if our line is
-	  // already there.
-	  reset_batch (btval);
-	  if (!process_qutil (qutil_in, NULL)) {
-			process_stream (qutil_in, get_outname(pF), place_qutil);
-			qutil_in = get_inname (pF);
-	  } // Didn't find our line in Qutil.bat
-	  clear_batch ();
-	  // Ensure that every section is represented in Qutil.bat
-	  for (section = FirstSect, i=0; i < MenuCount && section;
-				section = section->next,  i++)
-		if (!process_qutil (qutil_in, section->name)) {
-			sprintf (probuf,":%s\n" /* :section1 */
-					"goto end\n", section->name);
-			process_stream (qutil_in, get_outname(pF), qutil_label);
-			qutil_in = get_inname (pF);
-		} // Found a section not in Qutil.bat
-
-	} // Insert our line in Qutil.bat
-
-	// Create a line to call Qutil from AUTOEXEC.BAT
-	sprintf (probuf, "    call %s" QUTIL "\n", dest_subdir);
-
-} // update_qutil ()
 
 /************************** SCATTER_LINE () ***************************/
 // Remove CONFIG.SYS line from present position (presumably in a [common]
@@ -2034,74 +997,6 @@ void update_qutil (int btval)
 // create new ones at the end of CONFIG.SYS.
 // This is copied from check_common() in MBPARSE.C.  We can't use
 // common code because the structures are different.
-void scatter_line (CFGTEXT *p)
-{
-  CFGTEXT *c, *cline, *newline, *cpline;
-  SECTNAME *s;
-  int unhooked, i;
-  BYTE cowner;
-  char buff[256];
-
-	c = p;			// Save current line
-	if (p->prev) p = p->prev; // Start with previous line if there is one,
-	else p = p->next;	// otherwise start with next line
-	s = FirstSect;		// Start with first section
-	if (!s) return; 	// Shouldn't happen
-
-	for (unhooked = i = 0; s && (i < MenuCount); s = s->next, i++) {
-
-		cowner = s->OwnerID;	// Owner value to look for
-
-		// Starting with p, find the first line
-		// belonging to cowner (it should be a section name).
-		for (	cpline = cline = p;
-			cline && cline->Owner != cowner;
-			cpline = cline, cline = cline->next) ;
-
-		if (!cline) {
-			sprintf (buff, "\n[%s]\n", s->name);
-			cline = get_mem (sizeof (CFGTEXT));
-			cline->text = str_mem (buff);
-			cline->Owner = cowner;
-			cline->ltype = ID_SECT;
-			cline->prev = cpline;
-			cpline->next = cline;
-		} // Add new section to end of file
-
-		// Find a record we can insert this one after
-		while (cline->next && cline->next->Owner == cowner)
-				cline = cline->next;
-
-		// Unhook the original if we haven't done so already;
-		// otherwise make a copy.
-		if (!unhooked) {
-
-			newline = c;
-			if (c->prev) c->prev->next = c->next;
-			if (c->next) c->next->prev = c->prev;
-			if (c == CfgSys) CfgSys = p;
-			unhooked = 1;
-
-		} // Original still hooked up
-		else {
-
-			newline = get_mem (sizeof (CFGTEXT));
-			newline->text = c->text; // We only copy the pointer
-			newline->ltype = c->ltype;
-
-		} // Copied from original
-
-		newline->Owner = cowner;
-		newline->prev = cline;
-
-		if (newline->next = cline->next)
-				newline->next->prev = newline;
-
-		cline->next = newline;
-
-	} // for all sections
-
-} // scatter_line ()
 
 //************************* install_qcache () *************************
 // Replace smartdrv with QCACHE, or install QCACHE.
@@ -2117,141 +1012,6 @@ void scatter_line (CFGTEXT *p)
 // key is either RESP_YES for all sections or RESP_THIS for this
 // Multiboot section only.
 //#pragma optimize ("leg",off)    /* Global optimization precludes ... */
-void install_qcache (int replace, KEYCODE key)
-{
-int	sdfound = 0;
-WORD	cachesize=0;
-int	lendsize=0;
-char	cfg_dest[128];	// dest_subdir modified by MaxConfig
-CFGTEXT *temp;
-BYTE	NewOwner;
-FILEDELTA *pF;
-char	*pszInName;
-
- // Create a form of the MAX directory to use within CONFIG.SYS
- strcpy (cfg_dest, dest_subdir);
-#ifdef STACKER
- if (SwappedDrive > 0 && MaxConfig)	cfg_dest[0] = MaxConfig;
-#endif
-
- // 1. Replace DEVICE=SMARTDRV.SYS with DEVICE=QCACHE_WIN
- InsertLine = NULL;
- if (replace) (void) walk_cfg (CfgSys, remove_smartdrv);
-
- // If BUFFERS= is in the [common] area, move it to all the individual
- // sections.  We'll ignore included issues.
- NewOwner = ActiveOwner;	// Default case
- if (MultiBoot) {
-   if (key == RESP_THIS) {
-
-	// Find the first occurrence of BUFFERS= in a section other than
-	// the active one.
-	BuffersLine = NULL;
-	(void) walk_cfg (CfgSys, find_cbuffers);
-
-	if (BuffersLine) scatter_line (BuffersLine);
-
-   } // Adding to this section only
-   else {
-	NewOwner = CommonOwner;
-   } // Adding to all sections
- } // MultiBoot active and we're adding to this section only
-
- // Find LastLine and replace BUFFERS= with QCACHE_BUF
- (void) walk_cfg (CfgSys, change_buffers);
-
- // InsertLine is a line we can replace with DEVICE=QCACHE.WIN
- // If we're not replacing, it's a line we need to put QCACHE.WIN before
- if (InsertLine && replace) {
-	char *pstart;
-
-	pstart = strstr (InsertLine->text, path_part (InsertLine));
-	*pstart = '\0';
-	sprintf (pszBuff, "%s%s" QCACHE_WIN "\n", InsertLine->text, cfg_dest);
-	my_free (InsertLine->text);
-	temp = InsertLine; // Save old line so we can free it
-	// This ensures that we put it in the correct section
-	InsertLine = add2cfg (InsertLine->prev, InsertLine->next, NewOwner);
-	my_free (temp);
- } // Found a line to replace with QCACHE.WIN
- // If we're installing Windows support and it's not already there,
- // append qcache.win.
- else if (WIN30 && !(dcache & DCF_SD_WIN)) {
-	if (InsertLine) InsertLine = add2cfg (InsertLine->prev, InsertLine, NewOwner);
-	else InsertLine = add2cfg (LastLine, LastLine->next, NewOwner);
-	sprintf (pszBuff, "Device = %s" QCACHE_WIN "\n", cfg_dest);
- } // Add line to end of CONFIG.SYS
- InsertLine->text = str_mem (pszBuff);
-
- // Make sure we put in Buffers=8 if there is no buffers statement
- // (DOS' default is 8, but don't believe it)
- if (!(dcache & DCF_SD_BUFF)) {
-	InsertLine = add2cfg (LastLine, LastLine->next, NewOwner);
-	sprintf (pszBuff, "Buffers = " QCACHE_BUF "\n");
-	InsertLine->text = str_mem (pszBuff);
- } // No Buffers= statement
-
- // 2. Find the first unrecognized statement in AUTOEXEC.BAT and
- //    insert QCACHE before that line.	Note that we use dest_subdir,
- //	which is what we currently recognize as the main install
- //	directory, and we don't need to do any cute tricks.  CONFIG.SYS
- //	and AUTOEXEC.BAT will get copied to wherever they belong if
- //	drive swapping is in effect...
- sprintf (probuf, "\n%s" QCACHE, dest_subdir);
-
- if (!replace) {
-  // Usually we'll take extcmos(), ignoring other users of XMS
-  cachesize = max (max (extsize (), extcmos ()), xmsmax ());
-  cachesize = (cachesize >= WINENHEXTMIN ?
-	min (cachesize >> 2, QCACHE_MAX) :
-	(cachesize >> 2) - WINEXTDIV4FLOOR + 256);
-  dcache = 0;		// Clear all other flags
- } // Need to calculate size
- else
-  cachesize = (dcache & DCF_SD_NOSIZE) ? DCF_SD_DEFSIZE : dcache_arg;
-
- sprintf (pszBuff, " /s:%u", cachesize);
- strcat (probuf, pszBuff);
- if ((dcache & DCF_SD_SETLEND) && (lendsize = dcache_arg - dcache_arg2) > 0) {
-	sprintf (pszBuff, " /l:%d", lendsize);
-	strcat (probuf, pszBuff);
- }
- strcat (probuf, "\n");
-
- // Make sure we have an entry for StartupBat
- pF = get_filedelta (StartupBat);
-
- // probuf contains the QCACHE line.  If we are to put it in QUtil.bat,
- // (possibly creating QUtil in the process) we'll plunk it in there
- // now and construct a new probuf.  If Qutil is not already in
- // AUTOEXEC, we need to stick it in there.
- if (key == RESP_THIS) {
-	update_qutil (BT_QCACHE);
- } // Put QCACHE in this section only
-
- // We need to cruise through AUTOEXEC.BAT twice.  First, we check for
- // QCACHE or OLDQCACHE present.  If not found, we go through a second
- // time, looking for an unrecognized command to stick QCACHE in front of.
- // The first time through is really unnecessary paranoia; if QCACHE or
- // SMARTDRV is already there, we wouldn't be here.  Besides, we don't
- // handle converting from all sections to this section (and vice versa).
- if (autox_fnd) {
-   reset_batch (key == RESP_THIS ? BT_QUTIL : BT_QCACHE);
-   if (!process_stream (pszInName = get_inname (pF), "nul", find_batline)) {
-	(void) process_stream (pszInName, get_outname (pF), place_qcache);
-   } // Neither QCACHE nor OLDQCACHE found in AUTOEXEC.BAT
-   clear_batch ();
- } // AUTOEXEC.BAT exists
- else {
-	FILE *fp;
-
-	(void) get_outname (pF);
-	fp = cfopen (pF->pszOutput, "at", 1);
-	cfprintf (fp, probuf);
-	fclose (fp);
- } // No AUTOEXEC.BAT
-
-} // install_qcache ()
 #pragma optimize ("",on)
 
 /********************** FIND_SETPATH **********************************/
@@ -2504,34 +1264,8 @@ typedef struct tagItemData {
 } ITEMDATA;
 
 // Update negative checksum
-WORD ud_csum (WORD seed, BYTE *data, WORD len)
-{
-  WORD wi;
-
-  for (wi=0; wi < len; wi += 2, data += 2) seed -= *((WORD *) data);
-
-  return (seed);
-} // ud_csum ()
 
 // Write a resource to file and update pointer
-int wwrite (int fh, char *fdata, WORD *pwOff, WORD len, WORD *pwCsum)
-{
-  WORD fpos;
-  int ret;
-
-  // If len == 0, calculate length of ASCIIZ string (including NULL)
-  if (!len) len = strlen (fdata + *pwOff) + 1;
-
-  // Get bytes to write, padding to word boundary
-  len = (len + 1) & 0xfffe;
-
-  fpos = (WORD) tell (fh);			// Get new file position
-  ret = write (fh, fdata + *pwOff, len);	// Write it out
-  *pwCsum = ud_csum (*pwCsum, fdata + *pwOff, len); // Update checksum
-  *pwOff = fpos;				// Save new resource offset
-
-  return (ret);
-} // wwrite ()
 
 #pragma optimize("",on)
 

@@ -22,6 +22,8 @@ unattended (`[Setup] Unattended=1`, `Directory=`, `ConfigChanges=Save`).
 (`UPGRADE=1`, `CHANGES=save`).  The help texts are in `help/` (RTF sources
 of Open 386MAX, shortened and reworded).
 
-Still to do:  remove the modules that only concern 386MAX (serial number,
-security, ...), and let `make package` / the release ZIP use this installer
-instead of `src/setup.c`.
+Unused code of the 386MAX installer (MAXIMIZE, Move'EM, RAM disk, memory
+tests, STRIPMGR, serial numbers, ...) is removed function by function with
+`tools/deadfuncs.py` (a function that nothing calls; callbacks of the
+library stay).  `SETUP.EXE` shrank from 258 KB to 215 KB.  Message texts and
+variables that only that code used are still there.

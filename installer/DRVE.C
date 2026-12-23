@@ -610,27 +610,6 @@ BOOL	 xmask; 		// Value to AND with extract
 
 /******************************* DO_BCFEXTRACT **************************/
 // Extract the proper BCF file from the floppy to the destination dir
-void do_bcfextract (void)
-{
-	char destname[128], srcname[128];
-
-	if (bcfsys && BIOSCRC)	// If it's a BCF system and a valid BIOS CRC
-	{
-	    // Create and display the message text
-	    sprintf (destname, MsgCopyBCF, BIOSCRC);
-	    do_intmsg (destname);
-
-	    // Create the source and destination names
-	    sprintf (srcname, "%sBCF\\@%04X.BCF", source_subdir, BIOSCRC);
-	    sprintf (destname, "%s@%04X.BCF", dest_subdir, BIOSCRC);
-
-	    // Copy the BCF file
-	    // unless it doesn't exist in which case we just ignore it
-	    if (access (srcname, 04) == 0) // Check for readable only
-		copy_file (srcname, destname);
-	} // IF (BIOSCRC)
-
-} // do_bcfextract()
 
 
 /******************************* COPY_FILE ******************************/
@@ -879,19 +858,6 @@ enum boolean chdrive ( unsigned char drive )
 
 
 //***************************** CHANGE_TO_DEST *********************************
-void	 change_to_dest ( void )
-{
-char	 work [80];
-int	 len;
-
-	 strcpy ( work, dest_subdir ); // Copy to delete trailing slash
-	 len = strlen ( work );
-	 if ( work[len - 1] == '\\' && len > 3 ) // If trailing slash and not "?:\\"
-		 work[len - 1] = '\0';  // ...zap it
-	 chdrive (dest_drive);		// Change to the destin drive
-	 chdir ( work );		// ... and to the destin subdir
-
-} // End change_to_dest
 
 
 //******************************* CHK_FLPYDRV ********************************
@@ -1036,95 +1002,18 @@ int	walk_cfg (CFGTEXT *start, int (*walkfn) (CFGTEXT *))
 // higher drive letters.  Note that this will only be the case if
 // MAX is installed on a compressed drive, and a mirror directory
 // with essential files was created on the boot drive.
-int	find_update_sub (CFGTEXT *p)
-{
-char	fdrive[_MAX_DRIVE],
-	fdir[_MAX_DIR],
-	fname[_MAX_FNAME],
-	fext[_MAX_EXT],
-	temp[_MAX_PATH],
-	*devpath;
-
-  if (	!stricmp (devpath = fname_part (p), OEM_FileName) ||
-	!stricmp (devpath, OEM_OldName)) {
-	_splitpath (path_part (p), fdrive, fdir, fname, fext);
-	sprintf (update_subdir, "%s%s", fdrive, fdir);
-	do_backslash (update_subdir);
-	mgr_fnd = TRUE;
-	sprintf (temp, "%s" MAX_MAXIMIZE, update_subdir);
-	set24_resp (RESP_FAIL); // Fail all critical errors
-	for (strupr (temp); temp[0] <= 'Z'; temp[0]++) {
-	  if (!access (temp, 0)) {
-		update_subdir[0] = temp[0]; // Save the drive letter
-		break;
-	  } // Found the actual directory
-	} // Hunting for MAXIMIZE.EXE
-	set24_resp (0); // Resume normal critical error handling
-	return (1);
-  } // Device is 386max.sys (so what if it's INSTALL=?)
-
-  return (0);
-
-} // find_update_sub ()
 
 //*************************  FIND_UPDATE_DEST  ************************
 // -Look for our device= line in CONFIG.SYS.  If we find it then
 //  store the drive and path as the default destination directory,
 // -If we are unable to get a drive and path from CONFIG.SYS AND it's
 //  UPDATE (not INSTALL) then prompt the user for a drive and path
-void	find_update_dest ( void )
-{
-  int res = walk_cfg (CfgSys, find_update_sub);
-
-	if (fUpdate) {
-		if (res != 1) get_updatedir ();
-	} // UPDATE.EXE not yet branded
-	else
-	if (ReInstall) {
-	    get_exepath (update_subdir, 127);
-	}
-
-} // End find_update_dest
 
 /**************************** MOVE_OLD_FILES *********************************/
 // This function moves old files into the backup directory (creating it
 // if necessary).  README.EXE is not wanted at all, since it will conflict
 // with README.BAT.  386CACHE.EXE and 386CACHE.WIN are overwritten by
 // copies of QCACHE.EXE and QCACHE.WIN respectively.
-void move_old_files (void)
-{
- int anymoved = 0;
-
- change_to_dest ();	// Make destination dir current
-
- if (!access (OLDREADME, 0)) {
-	backup_file (OLDREADME);	// Get rid of README.EXE
-	anymoved++;
- }
-
-#if QCACHE_TEST
- if (!access (OLDQCACHE_EXE, 0)) {
-	backup_file (OLDQCACHE_EXE);	// Save old 386CACHE.EXE
-	copy_file (QCACHE_EXE, OLDQCACHE_EXE); // Copy over it with QCACHE.EXE
-	anymoved++;
- } // OLDQCACHE_EXE was found
-
- if (!access (OLDQCACHE_WIN, 0)) {
-	backup_file (OLDQCACHE_WIN);	// Save old 386CACHE.WIN
-	copy_file (QCACHE_WIN, OLDQCACHE_WIN); // Copy over it with QCACHE.WIN
-	anymoved++;
- } // OLDQCACHE_WIN was found
-
- if (!access (OLDQCACHE ".doc", 0)) {
-	backup_file (OLDQCACHE ".doc"); // Get rid of old 386CACHE.DOC
-	anymoved++;
- }
-
- if (Overwrite && !anymoved)
-	Backup = FALSE;
-#endif // Installing QCACHE
-
-} // move_old_files ()
 
 /* Callback query function for config_parse() */
 /* We need to relocate all DEVICE= statements. */
