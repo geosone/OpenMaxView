@@ -100,7 +100,7 @@ MAXROOT=${MAXROOT:-$(cd "$ROOT/../Open386MAX" && pwd)}
 OUT=$ROOT/build/test-qemu
 TICK=$MAXROOT/build/TESTS/TICK.EXE
 export MTOOLS_SKIP_CHECK=1
-CASES=${*:-two mem serial comlat nodes samecom keys kill crit desk deskmany win rearr mrs tune dvpopt dvpwin setup colors blank lefthand ipx ipx7a ipxmany netbios spx tcpip rtc printer mvlaunch memstat dossvc video mark help catalog learn lmem lquote shift reboot syskeys deskkey learnkey lpause dial scis paste ntf alw vntf swap noswap dvapi stop pgmint setpri eof readn lock recover diserr poswin cwd ems gfx objs ipc kbd objq fields selects records mouse fieldops pointer pntf revive wobj panel menu demos countdn serve subtask worms launch ownwin subown wwrite wstream wquery crtc many progs}
+CASES=${*:-two mem serial comlat nodes samecom keys kill crit desk deskmany win rearr mrs tune dvpopt dvpwin setup colors blank lefthand ipx ipx7a ipxmany netbios spx tcpip rtc printer mvlaunch memstat dossvc video mark help catalog learn lmem lquote shift reboot rebootsys syskeys deskkey learnkey lpause dial scis paste ntf alw vntf swap noswap dvapi stop pgmint setpri eof readn lock recover diserr poswin cwd ems gfx objs ipc kbd objq fields selects records mouse fieldops pointer pntf revive wobj panel menu demos countdn serve subtask worms launch ownwin subown wwrite wstream wquery crtc many progs}
 PROGS=${PROGS:-XMSFUNC XMSLOCK EMSFUNC EMSMORE VCPIFUNC VDSFUNC V86FUNC INT15 A20 DPMIMISC RMCBNEST PMSTACK}
 JOBS=${JOBS:-6}
 EXPECT_VDSFUNC='physical = linear FAIL'
@@ -876,6 +876,17 @@ syskeys)
     check "Ctrl+Del:  DosTwo closed, ProbeA left" "grep -q 'ProbeA' '$d/list.txt' && ! grep -q 'DosTwo' '$d/list.txt'"
     check "ProbeA ran on (xz)" "[ '$k1' = xz ]"
     check "no reboot:  DOS works afterwards" "grep -q '^syskeys end' '$d/end.txt'"
+    ;;
+rebootsys)
+    echo "== rebootsys:  Ctrl+left Shift+keypad Del is Reboot System:  the PC restarts (AUTOEXEC.BAT runs a second time)"
+    cfg=$OUT/MAXVIEW.CFG
+    printf 'A|ProbeA|C:\\KEYPROBE.COM C:\\K1.TXT B||64|640\r\n' > "$cfg"
+    CMD="ECHO boot>>C:\\BOOTS.TXT|C:\\MAXVIEW" END="wait:Open_Program:60" run rebootsys 0 "" \
+        "$ROOT/build/MAXVIEW.EXE $ROOT/build/MAXVTSR.COM $ROOT/build/MAXVANSI.COM $ROOT/build/KEYPROBE.COM $cfg" \
+        "wait:Open_Program:60 key:ret wait:keyprobe_B_ready:20 sleep:2 key:ctrl-shift-kp_decimal sleep:45"
+    n=$(file rebootsys BOOTS.TXT | grep -c boot)
+    echo "  boots: $n"
+    check "the PC restarted (AUTOEXEC.BAT ran twice)" "[ '$n' -ge 2 ]"
     ;;
 deskkey)
     echo "== deskkey:  MAXVSET.INI DESQ_KEY=C:  Ctrl alone opens the menu, Alt alone does not"

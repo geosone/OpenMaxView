@@ -62,7 +62,7 @@ others go on in the background. A started program gets the full screen.
 * **Ctrl+Alt+1** to **Ctrl+Alt+7** switch directly to task 1 to 7.
 * **Ctrl+Alt+Del** closes the window with the keys at once (DESQview's Reboot
   Window), even at a DOS prompt; the other windows run on and the PC does
-  not restart.  Ctrl+Alt+left Shift+Del on the keypad restarts the PC
+  not restart.  Ctrl+left Shift+Del on the keypad (no Alt) restarts the PC
   (DESQview's Reboot System).  Both key combinations can be changed on
   MAXVSET's Keyboard page.
 * **T** in the launcher lists the running programs: Enter switches to one,
