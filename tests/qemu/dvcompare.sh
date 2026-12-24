@@ -194,9 +194,11 @@ mbq)
 lock)
     row "lock:  C's file (found, locking, waited ticks)" "$(dvfile lock C.TXT | tr '\n' ' ')" "$(mvfile lock C.TXT | tr '\n' ' ')" ;;
 poswin)
-    for n in pw0 pw1 pw2; do
-        row "poswin:  'hello' (row,col) $n" "$(where hello "$OUT/poswin/boot/$n.txt")" "$(where hello "$MVOUT/poswin/$n.txt")"
-    done ;;
+    # pw1 (centred):  DESQview's window is partly behind the DOS window, so
+    # 'world' (its third row) is compared;  pw2 (top left, 1 row and 2 columns
+    # more) lies wholly behind the DOS window in DESQview and cannot be seen
+    row "poswin:  'hello' (row,col) pw0" "$(where hello "$OUT/poswin/boot/pw0.txt")" "$(where hello "$MVOUT/poswin/pw0.txt")"
+    row "poswin:  'world' (row,col) pw1 centred" "$(where world "$OUT/poswin/boot/pw1.txt")" "$(where world "$MVOUT/poswin/pw1.txt")" ;;
 diserr)
     row "diserr:  'Boing' (row,col) in front" "$(where Boing "$OUT/diserr/boot/de1.txt")" "$(where Boing "$MVOUT/diserr/de1.txt")"
     row "diserr:  its file" "$(dvfile diserr E.TXT | tr '\n' ' ')" "$(mvfile diserr E.TXT | tr '\n' ' ')" ;;

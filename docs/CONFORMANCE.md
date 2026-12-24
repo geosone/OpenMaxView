@@ -39,7 +39,7 @@ releases are useful only for version-qualified scheduler, communications and
 | `STOP`/`START`, `POSTTASK` | Implemented (core; `stop` test:  the counter of a stopped task stands, START resumes it, POSTTASK wakes the OBJECTQ READ) | Measurement against DESQview 2.80:  STOP of a task in DOS or in a DV call, subtasks of a stopped task, POSTTASK order against timers and mailboxes |
 | `DISPEROR` | Text modes (`diserr` test:  ESC, screen restored) | Not measured against DESQview 2.80:  default size and wrapping, mouse buttons, graphics modes, several windows at once |
 | `PGMINT` | Another task's handle (`pgmint` test:  both routines run, the last one first; the victim counts on) | Only 2 waiting at a time; the frame is an interrupt's (IRET), DESQview 2.80's end of the routine not measured; delivery waits while the task is in DOS |
-| `POSWIN` | Window objects (`poswin` test:  centred, top left with an offset) | The task's own window, clipping at the parent's edge, focus; not measured against DESQview 2.80 |
+| `POSWIN` | Window objects (`poswin` test:  centred, top left with an offset;  `dvcompare.sh poswin`:  the centred position is the same in DESQview 2.80, measured) | The offset case (it lies behind the DOS window in DESQview and cannot be seen there), the task's own window, clipping at the parent's edge, focus |
 | `NEWPROC` | Implemented as `APP_START` (`102Ch`, the host starts the task) | Failure cleanup |
 | `KMOUSE` | State implemented | Per-task event synthesis |
 | extended `102Eh` allocation | Bounded foreground implementation | Variable sizes beyond the fixed 256-byte slots |
