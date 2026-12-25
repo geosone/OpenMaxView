@@ -1061,13 +1061,13 @@ int15_disperor:
         mov     ax,bx
         and     ax,1FFFh
         mov     word ptr [bp+DE_CNT],ax
+        push    bx                    ; (flags:  the beep)
+        push    cx                    ; (CH, CL:  width, height; before CL is used)
         mov     ax,bx
         mov     cl,13
         shr     ax,cl
         and     ax,3
         mov     word ptr [bp+DE_MASK],ax
-        push    bx                    ; (flags:  the beep)
-        push    cx                    ; (CH, CL:  width, height)
         mov     ah,0Fh
         int     10h
         mov     word ptr [bp+DE_BASE],0B800h

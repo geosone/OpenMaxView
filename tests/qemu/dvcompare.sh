@@ -200,7 +200,10 @@ poswin)
     row "poswin:  'hello' (row,col) pw0" "$(where hello "$OUT/poswin/boot/pw0.txt")" "$(where hello "$MVOUT/poswin/pw0.txt")"
     row "poswin:  'world' (row,col) pw1 centred" "$(where world "$OUT/poswin/boot/pw1.txt")" "$(where world "$MVOUT/poswin/pw1.txt")" ;;
 diserr)
-    row "diserr:  'Boing' (row,col) in front" "$(where Boing "$OUT/diserr/boot/de1.txt")" "$(where Boing "$MVOUT/diserr/de1.txt")"
+    for f in ds1 ds3 ds4; do
+        case $f in ds1) n="default text";; ds3) n="short text";; *) n="30 x 6 asked";; esac
+        row "diserr:  window size, $n (cells)" "$("$ROOT/tests/qemu/redsize.py" "$OUT/diserr/boot/$f.png")" "$("$ROOT/tests/qemu/redsize.py" "$MVOUT/diserr/$f.png")"
+    done
     row "diserr:  its file" "$(dvfile diserr E.TXT | tr '\n' ' ')" "$(mvfile diserr E.TXT | tr '\n' ' ')" ;;
 esac
 done

@@ -1199,14 +1199,21 @@ recover)
     ;;
 diserr)
     echo "== diserr:  DISPEROR (INT 15h AX=101Fh), the pop-up error window, closed with ESC"
-    printf 'C:\\MAXVTSR.COM\r\nC:\\ERRPRB.COM C:\\E.TXT\r\n' > "$OUT/D.BAT"
-    CMD="C:\\D.BAT" END="sleep:4" run diserr 40 "" \
+    printf 'C:\\MAXVTSR.COM\r\nC:\\ERRPRB.COM C:\\E.TXT\r\nC:\\ERRPRB.COM C:\\E2.TXT S\r\nC:\\ERRPRB.COM C:\\E3.TXT X\r\n' > "$OUT/D.BAT"
+    CMD="C:\\D.BAT" END="sleep:4" run diserr 60 "" \
         "$OUT/D.BAT $ROOT/build/MAXVTSR.COM $ROOT/build/ERRPRB.COM" \
-        "wait:second_line:30 sleep:1 text:de1 key:esc"
+        "wait:second_line:30 sleep:1 text:de1 shot:ds1 key:esc sleep:3 wait:Short:30 sleep:1 shot:ds3 key:esc sleep:3 wait:Explicit:30 sleep:1 shot:ds4 key:esc"
     e=$(file diserr E.TXT)
     echo "$e" | sed 's/^/  /'
     check "ESC closes it (status 1, as DESQview 2.80)" "echo '$e' | grep -q 'status 01 '"
     check "the screen behind it is back" "echo '$e' | grep -q 'restored 1'"
+    # the size of the red window in cells (DESQview 2.80:  the text's lines + 2 high,
+    # the text's width + 2 wide, at most the screen; CH, CL asked:  that + 2)
+    for sz in "ds1 80x4" "ds3 7x3" "ds4 32x8"; do
+        set -- $sz
+        got=$(python3 "$ROOT/tests/qemu/redsize.py" "$OUT/diserr/$1.png")
+        check "the error window of $1 is $2 cells (DESQview 2.80)" "[ '$got' = '$2' ]"
+    done
     ;;
 cwd)
     echo "== cwd:  current directory per task"
