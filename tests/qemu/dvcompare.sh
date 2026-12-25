@@ -14,7 +14,7 @@
 #   ems    EMSPROBE A and B:  each window keeps its EMS pages
 #   gfx    GFXPROBE (VGA 13h) in window 1, KEYPROBE in window 2, back to
 #          window 1:  the screens, the graphics task in the background
-#   eof | recover | setpri | pgmint | poswin | diserr
+#   eof | recover | setpri | pgmint | stop | poswin | diserr
 #          EOFPRB, RCVPRB, PRIPRB, PGMPRB (V and C in two windows) and POSWPRB
 #          in DESQview windows against the MaxView runs (the results of
 #          these API calls, handles masked)
@@ -36,13 +36,13 @@ MVOUT=$ROOT/build/test-qemu
 DVIMG=${DVIMG:-$HOME/mars/scratch-386max/dvbbs.img}
 TICK=$MAXROOT/build/TESTS/TICK.EXE
 export MTOOLS_SKIP_CHECK=1
-CASES=${*:-two dvapi cwd ems gfx rtc eof readn lock mbq recover setpri pgmint poswin diserr}
+CASES=${*:-two dvapi cwd ems gfx rtc eof readn lock mbq recover setpri pgmint stop poswin diserr}
 
 [ -s "$DVIMG" ] || { echo "no DESQview image $DVIMG (DVIMG=)"; exit 2; }
 [ -s "$TICK" ] || { echo "no $TICK (make -C $MAXROOT TESTS)"; exit 2; }
 make -s -C "$ROOT" build/DVTASK.COM build/CWDPROBE.COM build/EMSPROBE.COM \
     build/GFXPROBE.COM build/KEYPROBE.COM build/RTCPRB.COM build/MAXVTSR.COM \
-    build/EOFPRB.COM build/RCVPRB.COM build/RDNPRB.COM build/LCKPRB.COM build/MBQPRB.COM build/PRIPRB.COM build/PGMPRB.COM build/POSWPRB.COM build/ERRPRB.COM || exit 2
+    build/EOFPRB.COM build/RCVPRB.COM build/RDNPRB.COM build/LCKPRB.COM build/MBQPRB.COM build/PRIPRB.COM build/PGMPRB.COM build/STOPPRB.COM build/POSWPRB.COM build/ERRPRB.COM || exit 2
 mkdir -p "$OUT"
 B=$ROOT/build
 
@@ -103,6 +103,8 @@ setpri)
     dvrun setpri "$READY $(open d,1 _1__DOS) type:C:\\PRIPRB_C:\\P.TXT sleep:8 text:run" "$B/PRIPRB.COM" & ;;
 pgmint)
     dvrun pgmint "$READY $(open d,1 _1__DOS) type:C:\\PGMPRB_V_C:\\V.TXT sleep:3 $(open d,1 _2__DOS) type:C:\\PGMPRB_C_C:\\C.TXT sleep:30 text:run" "$B/PGMPRB.COM" & ;;
+stop)
+    dvrun stop "$READY $(open d,1 _1__DOS) type:C:\\STOPPRB_V_C:\\V.TXT sleep:3 $(open d,1 _2__DOS) type:C:\\STOPPRB_C_C:\\C.TXT sleep:40 text:run" "$B/STOPPRB.COM" & ;;
 mbq)
     dvrun mbq "$READY $(open d,1 _1__DOS) type:C:\\MBQPRB_C:\\M.TXT sleep:10 text:run" "$B/MBQPRB.COM" & ;;
 lock)
@@ -189,6 +191,9 @@ setpri)
 pgmint)
     row "pgmint:  order the routines ran" "$(dvfile pgmint V.TXT | awk '$1 == "order" {print $2}')" "$(mvfile pgmint V.TXT | awk '$1 == "order" {print $2}')"
     row "pgmint:  victim counted on after" "$(dvfile pgmint V.TXT | awk '$1 == "ret" {print ($2 > 1000 ? "yes" : "no")}')" "$(mvfile pgmint V.TXT | awk '$1 == "ret" {print ($2 > 1000 ? "yes" : "no")}')" ;;
+stop)
+    row "stop:  counter 2 s / 4 s after STOP, after START" "$(dvfile stop C.TXT | awk '$1 == "stop" {printf "%s ", ($2 == $3 ? "stands" : "runs")} $1 == "start" {print ($2 > 1000 ? "resumes" : "no")}' | tr '\n' ' ')" "$(mvfile stop C.TXT | awk '$1 == "stop" {printf "%s ", ($2 == $3 ? "stands" : "runs")} $1 == "start" {print ($2 > 1000 ? "resumes" : "no")}' | tr '\n' ' ')"
+    row "stop:  victim woken by POSTTASK" "$(dvfile stop V.TXT | awk '$1 == "posted" {print "yes"}')" "$(mvfile stop V.TXT | awk '$1 == "posted" {print "yes"}')" ;;
 mbq)
     row "mbq:  timer, mailbox, the two READ 07h" "$(dvfile mbq M.TXT | tr '\n' ' ')" "$(mvfile mbq M.TXT | tr '\n' ' ')" ;;
 lock)
