@@ -106,6 +106,8 @@ Ctrl+cursor key moves it by several cells (about 8).  The program's text
 cursor is hidden meanwhile.  Home, End, PgUp and PgDn did not move it.  A
 pointer object (KBMPRB, `tests/kbmprb.asm`) got no button event from Shift,
 Space, Ins, Del, the keypad's Enter, 5, + and 0:  the key that presses the
-buttons was not found.  With the key at 0 (the default of 2.80 here) Ctrl
+buttons was not found; nor did the keypad's *, / and -, the main Enter,
+Backspace, the grave key and the right Ctrl (a second run, Alt left out as it
+opens the menu).  With the key at 0 (the default of 2.80 here) Ctrl
 does nothing.  MaxView does not build it:  without the buttons it could
 only move a diamond.
